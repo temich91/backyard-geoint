@@ -3,16 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Backyard GeoInt — поиск места по фото</title>
+  <title>ДворБюро — поиск места по фото</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <style>
     :root {
-      --ink: #192b3d;
-      --muted: #546779;
-      --line: #dce5ec;
-      --surface: #f6f9fc;
-      --accent: #185bb8;
-      --accent-soft: #eaf3ff;
+      --ink: #292219;
+      --muted: #685943;
+      --line: #cdbb98;
+      --surface: #f4ead4;
+      --sheet: #fff7e3;
+      --accent: #2a4c38;
+      --accent-soft: #e3ebdc;
+      --mono: ui-monospace, "Cascadia Mono", "Courier New", monospace;
     }
     * { box-sizing: border-box; }
     body { margin: 0; color: var(--ink); background: var(--surface); font: 15px/1.45 system-ui, sans-serif; }
@@ -26,9 +28,30 @@
       height: 100vh;
       height: 100dvh;
     }
-    #map { grid-area: map; min-width: 0; background: #e6edf1; }
+    .map-desk {
+      grid-area: map; display: flex; min-width: 0; min-height: 0; padding: clamp(16px, 3vw, 38px);
+      background: radial-gradient(ellipse at 42% 13%, #79564170, transparent 72%),
+        repeating-linear-gradient(97deg, #30231e 0 2px, #34271f 2px 7px, #372920 7px 12px);
+    }
+    .map-paper {
+      position: relative; isolation: isolate; display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0;
+      padding: clamp(8px, 1.4vw, 15px); border: 1px solid #a3845f; background: #f2e7c9;
+      box-shadow: 6px 7px 0 #100b0869;
+    }
+    .map-paper::before, .map-paper::after {
+      content: ""; position: absolute; z-index: 850; top: 1px; width: 48px; height: 16px;
+      pointer-events: none; background: #e9c589ad; border-block: 1px solid #d4a762;
+    }
+    .map-paper::before { left: -10px; transform: rotate(-37deg); }
+    .map-paper::after { right: -10px; transform: rotate(37deg); }
+    .map-heading { margin: 0 0 8px; padding-inline: 24px; font: 800 .74rem/1.35 var(--mono); letter-spacing: .06em; }
+    #map {
+      flex: 1; min-width: 0; min-height: 0; border: 1px solid #9c8663;
+      background: repeating-linear-gradient(45deg, #dfd8ba 0 2px, #eee3c5 2px 17px);
+    }
+    #map .leaflet-tile-pane { filter: saturate(.68) sepia(.24); }
     .search-panel, #results { min-width: 0; padding: 18px; border-inline-start: 1px solid var(--line); }
-    .search-panel { grid-area: search; background: #fff; }
+    .search-panel { grid-area: search; background: var(--sheet); }
     .brand { margin: 0 0 6px; color: var(--accent); font-size: .72rem; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
     h1 { margin: 0 0 14px; font-size: 1.35rem; line-height: 1.2; }
     .upload-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
@@ -36,14 +59,14 @@
     #file::file-selector-button, #go { border: 1px solid var(--line); padding: 8px 9px; font-size: .85rem; cursor: pointer; }
     #file::file-selector-button { margin-inline-end: 6px; background: var(--surface); color: var(--ink); }
     #go { border-color: var(--accent); background: var(--accent); color: #fff; font-weight: 650; }
-    #go:not(:disabled):hover { background: #124b9a; }
+    #go:not(:disabled):hover { background: #365f46; }
     #go:disabled { opacity: .65; cursor: wait; }
     #query-preview { margin: 10px 0 0; padding: 6px; border: 1px solid var(--line); background: var(--surface); }
     #query-photo { display: block; width: 100%; height: auto; max-height: min(170px, 22vh); object-fit: contain; }
     #settings { margin-top: 12px; color: var(--muted); font-size: .85rem; }
     #settings summary { width: fit-content; cursor: pointer; }
     .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
-    .fields input { display: block; width: 100%; margin-top: 4px; padding: 5px 8px; border: 1px solid var(--line); color: var(--ink); }
+    .fields input { display: block; width: 100%; margin-top: 4px; padding: 5px 8px; border: 1px solid var(--line); background: var(--sheet); color: var(--ink); }
     #status { margin: 10px 0 0; color: var(--muted); font-size: .85rem; overflow-wrap: anywhere; }
     #status:empty { margin: 0; }
 
@@ -57,7 +80,7 @@
     .result {
       display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 10px;
       width: 100%; padding: 10px; border: 1px solid var(--line);
-      background: #fff; color: var(--ink); text-align: start;
+      background: var(--sheet); color: var(--ink); text-align: start;
     }
     .result:hover, .result[aria-current="true"] { border-color: var(--accent); }
     .result[aria-current="true"] { background: var(--accent-soft); box-shadow: inset 3px 0 var(--accent); }
@@ -67,21 +90,42 @@
     .score { font-variant-numeric: tabular-nums; }
     #address-credit { margin: 12px 0 0; color: var(--muted); font-size: .75rem; }
     #address-credit a { color: var(--accent); }
-    .rank, .map-pin {
-      display: grid; place-items: center; background: var(--accent-soft); color: var(--accent);
-      font-weight: 750; font-variant-numeric: tabular-nums;
+    .rank {
+      display: grid; place-items: center; width: 26px; height: 26px;
+      background: var(--accent-soft); color: var(--accent); font: 800 .8rem var(--mono);
     }
-    .rank { width: 26px; height: 26px; font-size: .8rem; }
-    .map-pin { width: 100%; height: 100%; border-radius: 50%; background: #fff; border: 2px solid var(--accent); box-shadow: 0 1px 5px #192b3d55; }
-    .is-best .map-pin, .is-active .map-pin, .result[aria-current="true"] .rank { background: var(--accent); color: #fff; }
-    .is-active .map-pin { border-color: #fff; outline: 2px solid var(--accent); }
-    .popup-photo { display: block; width: 240px; max-width: 100%; height: auto; max-height: min(220px, 32vh); object-fit: contain; margin-top: 8px; }
+    .result[aria-current="true"] .rank { background: var(--accent); color: #fff; }
+    .map-pin { position: relative; display: block; width: 100%; height: 100%; }
+    .map-pin::after {
+      content: ""; position: absolute; top: 32px; left: 4px; width: 26px; height: 6px;
+      border-radius: 50%; background: #201a1759; transform: rotate(-13deg);
+    }
+    .pin-needle {
+      position: absolute; z-index: 1; top: 16px; left: 15px; width: 3px; height: 18px;
+      transform: rotate(13deg); background: linear-gradient(90deg, #66635a, #fff6dc 50%, #766b5a);
+    }
+    .pin-cap {
+      position: absolute; z-index: 2; top: 1px; left: 2px; display: grid; place-items: center; width: 27px; height: 25px;
+      border: 2px solid #721d21; border-radius: 50%; color: #fff9ed; font: 800 .79rem var(--mono);
+      background: radial-gradient(ellipse at 32% 22%, #f08369, #be443c 58%, #8f282b);
+      box-shadow: 2px 3px #43151c9a; text-shadow: 0 1px 2px #43151c;
+    }
+    .is-best .pin-cap { border-color: #70391f; background: radial-gradient(ellipse at 32% 22%, #ffbe69, #ad402e 69%); }
+    .is-active .pin-cap { outline: 2px solid #fff4c4; box-shadow: 0 0 0 4px #793d2d, 2px 3px 3px #43151c9a; }
+    .popup-body { max-width: var(--popup-width); overflow-wrap: anywhere; }
+    .popup-photo { display: block; width: var(--popup-width); height: auto; max-height: var(--popup-photo-height); object-fit: contain; margin-top: 8px; }
     #map .leaflet-popup-content-wrapper, #map .leaflet-bar,
     #map .leaflet-bar a:first-child, #map .leaflet-bar a:last-child { border-radius: 0; }
+    #map .leaflet-popup-content-wrapper, #map .leaflet-popup-tip, #map .leaflet-bar a { background: var(--sheet); color: var(--ink); }
+    #map .leaflet-bar a:hover { background: var(--surface); }
+    #map .leaflet-control-attribution { background: #fff7e3e6; color: var(--ink); }
+    #map .leaflet-control-attribution a { color: var(--accent); }
 
     @media (max-width: 760px), (max-height: 520px) {
       #content { height: auto; grid-template: "search" auto "map" auto "results" auto / minmax(0, 1fr); }
-      #map { height: 55vh; height: 55svh; min-height: 240px; }
+      .map-desk { padding: 14px; }
+      .map-paper::before, .map-paper::after { width: 40px; }
+      #map { flex: 0 0 auto; height: 55vh; height: 55svh; min-height: 240px; }
       .search-panel, #results { padding: 12px 14px; border-inline-start: 0; }
       h1 { margin-bottom: 10px; font-size: 1.2rem; }
     }
@@ -90,7 +134,7 @@
 <body>
   <main id="content">
     <section class="search-panel" aria-labelledby="search-title">
-      <p class="brand">Backyard GeoInt</p>
+      <p class="brand">ДворБюро</p>
       <h1 id="search-title">Найти место по фото</h1>
       <form id="bar" action="/api/locate" method="post" enctype="multipart/form-data">
         <div class="upload-row">
@@ -110,7 +154,12 @@
       </form>
       <p id="status" role="status"></p>
     </section>
-    <div id="map" role="region" aria-label="Карта найденных мест"></div>
+    <div class="map-desk">
+      <div class="map-paper">
+        <p class="map-heading" aria-hidden="true">КАРТА НАЙДЕННЫХ МЕСТ</p>
+        <div id="map" role="region" aria-label="Карта найденных мест"></div>
+      </div>
+    </div>
     <section id="results" aria-labelledby="results-title">
       <div class="results-heading">
         <h2 id="results-title">Найденные места</h2>
@@ -126,7 +175,7 @@
     const map = L.map("map").setView([54.77, 56.06], 13);
     map.attributionControl.setPrefix(false);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-      { attribution: "© OpenStreetMap" }).addTo(map);
+      { attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
     const layer = L.layerGroup().addTo(map);
     const stacked = window.matchMedia("(max-width: 760px), (max-height: 520px)");
     const form = document.getElementById("bar");
@@ -145,6 +194,17 @@
     let selected = null;
     let addressLookup;
     let previewUrl;
+    const maxPopupWidth = 400;
+
+    function resizePopups() {
+      const { x, y } = map.getSize();
+      const style = map.getContainer().style;
+      style.setProperty("--popup-width", `${Math.max(1, Math.min(maxPopupWidth, x - 72))}px`);
+      style.setProperty("--popup-photo-height", `${Math.max(1, Math.min(360, y - 128))}px`);
+      if (selected?.marker.isPopupOpen()) selected.marker.getPopup().update();
+    }
+    map.on("resize", resizePopups);
+    resizePopups();
 
     fileInput.addEventListener("change", () => {
       queryPreview.hidden = true;
@@ -161,18 +221,19 @@
       if (selected) {
         selected.button.removeAttribute("aria-current");
         selected.marker.getElement().classList.remove("is-active");
-        selected.marker.setZIndexOffset(0);
+        selected.marker.setZIndexOffset(selected.baseZIndex);
       }
       selected = entry;
       if (selected) {
         selected.button.setAttribute("aria-current", "true");
         selected.marker.getElement().classList.add("is-active");
-        selected.marker.setZIndexOffset(500);
+        selected.marker.setZIndexOffset(selected.baseZIndex + 500);
       }
     }
 
     function makePopup(m, marker) {
       const popup = document.createElement("div");
+      popup.className = "popup-body";
       const title = document.createElement("strong");
       title.textContent = `Вариант ${m.rank}`;
       popup.append(title, document.createElement("br"), `Сходство: ${m.similarity}`, document.createElement("br"));
@@ -197,14 +258,22 @@
       const point = [m.lat, m.lon];
       const pin = document.createElement("span");
       pin.className = "map-pin";
-      pin.textContent = m.rank;
+      const needle = document.createElement("span");
+      needle.className = "pin-needle";
+      const cap = document.createElement("span");
+      cap.className = "pin-cap";
+      cap.textContent = m.rank;
+      pin.append(needle, cap);
       const icon = L.divIcon({
         className: m.rank === 1 ? "match-marker is-best" : "match-marker",
-        iconSize: [30, 30], html: pin,
+        iconSize: [32, 39], iconAnchor: [14, 34], popupAnchor: [0, -30], html: pin,
       });
-      const marker = L.marker(point, { icon, title: `Вариант ${m.rank}` }).addTo(layer);
+      const baseZIndex = m.rank === 1 ? 1000 : 0;
+      const marker = L.marker(point, { icon, title: `Вариант ${m.rank}`, zIndexOffset: baseZIndex }).addTo(layer);
       let popup;
-      marker.bindPopup(() => (popup ??= makePopup(m, marker)), { maxWidth: 250 });
+      marker.bindPopup(() => (popup ??= makePopup(m, marker)), {
+        maxWidth: maxPopupWidth, autoPanPadding: [10, 10],
+      });
 
       const item = document.createElement("li");
       const button = document.createElement("button");
@@ -235,7 +304,7 @@
       item.append(button);
       list.append(item);
 
-      const entry = { button, marker };
+      const entry = { button, marker, baseZIndex };
       marker.on("popupopen", () => {
         selectResult(entry);
         if (!stacked.matches) button.scrollIntoView({ block: "nearest" });
