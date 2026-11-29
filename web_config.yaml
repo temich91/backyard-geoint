@@ -1,0 +1,8 @@
+# Относительные пути отсчитываются от папки с этим конфигом.
+index_dir: artifacts/index/district
+checkpoint_path: mixvpr_best.pt  # После обучения можно указать checkpoints/mixvpr_best.pt
+photo_dir: data/smoke           # Для полного набора снимков укажите data/district или свой путь
+page_path: src/web/static/index.html
+# Укажите URL своего Nominatim-совместимого сервиса, чтобы включить адреса.
+# Перед подключением публичного Nominatim: https://operations.osmfoundation.org/policies/nominatim/
+geocoder_url: null

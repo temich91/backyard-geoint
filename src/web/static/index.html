@@ -2,54 +2,322 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <title>Backyard GeoInt — демо</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Backyard GeoInt — поиск места по фото</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <style>
-    body { margin: 0; font-family: sans-serif; }
-    #bar { padding: 10px; display: flex; gap: 10px; align-items: center; }
-    #map { height: calc(100vh - 56px); }
+    :root {
+      --ink: #192b3d;
+      --muted: #546779;
+      --line: #dce5ec;
+      --surface: #f6f9fc;
+      --accent: #185bb8;
+      --accent-soft: #eaf3ff;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: var(--surface); font: 15px/1.45 system-ui, sans-serif; }
+    button, input, input::file-selector-button { font: inherit; border-radius: 0; }
+    button { cursor: pointer; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    #content {
+      display: grid;
+      grid-template: "map search" auto "map results" minmax(0, 1fr) / minmax(0, 1fr) clamp(18rem, 25vw, 23rem);
+      height: 100vh;
+      height: 100dvh;
+    }
+    #map { grid-area: map; min-width: 0; background: #e6edf1; }
+    .search-panel, #results { min-width: 0; padding: 18px; border-inline-start: 1px solid var(--line); }
+    .search-panel { grid-area: search; background: #fff; }
+    .brand { margin: 0 0 6px; color: var(--accent); font-size: .72rem; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
+    h1 { margin: 0 0 14px; font-size: 1.35rem; line-height: 1.2; }
+    .upload-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+    #file { width: 100%; min-width: 0; color: var(--muted); font-size: .8rem; }
+    #file::file-selector-button, #go { border: 1px solid var(--line); padding: 8px 9px; font-size: .85rem; cursor: pointer; }
+    #file::file-selector-button { margin-inline-end: 6px; background: var(--surface); color: var(--ink); }
+    #go { border-color: var(--accent); background: var(--accent); color: #fff; font-weight: 650; }
+    #go:not(:disabled):hover { background: #124b9a; }
+    #go:disabled { opacity: .65; cursor: wait; }
+    #query-preview { margin: 10px 0 0; padding: 6px; border: 1px solid var(--line); background: var(--surface); }
+    #query-photo { display: block; width: 100%; height: auto; max-height: min(170px, 22vh); object-fit: contain; }
+    #settings { margin-top: 12px; color: var(--muted); font-size: .85rem; }
+    #settings summary { width: fit-content; cursor: pointer; }
+    .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    .fields input { display: block; width: 100%; margin-top: 4px; padding: 5px 8px; border: 1px solid var(--line); color: var(--ink); }
+    #status { margin: 10px 0 0; color: var(--muted); font-size: .85rem; overflow-wrap: anywhere; }
+    #status:empty { margin: 0; }
+
+    #results { grid-area: results; overflow: auto; border-block-start: 1px solid var(--line); }
+    .results-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    h2 { margin: 0; font-size: 1rem; }
+    .count, .best { background: var(--accent-soft); color: var(--accent); font-size: .75rem; font-weight: 700; }
+    .count { padding: 3px 9px; }
+    #empty { margin: 12px 0 0; color: var(--muted); font-size: .85rem; }
+    #matches { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+    .result {
+      display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 10px;
+      width: 100%; padding: 10px; border: 1px solid var(--line);
+      background: #fff; color: var(--ink); text-align: start;
+    }
+    .result:hover, .result[aria-current="true"] { border-color: var(--accent); }
+    .result[aria-current="true"] { background: var(--accent-soft); box-shadow: inset 3px 0 var(--accent); }
+    .result-label { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-weight: 700; }
+    .best { padding: 1px 6px; }
+    .address, .score { display: block; margin-top: 3px; color: var(--muted); font-size: .82rem; overflow-wrap: anywhere; }
+    .score { font-variant-numeric: tabular-nums; }
+    #address-credit { margin: 12px 0 0; color: var(--muted); font-size: .75rem; }
+    #address-credit a { color: var(--accent); }
+    .rank, .map-pin {
+      display: grid; place-items: center; background: var(--accent-soft); color: var(--accent);
+      font-weight: 750; font-variant-numeric: tabular-nums;
+    }
+    .rank { width: 26px; height: 26px; font-size: .8rem; }
+    .map-pin { width: 100%; height: 100%; border-radius: 50%; background: #fff; border: 2px solid var(--accent); box-shadow: 0 1px 5px #192b3d55; }
+    .is-best .map-pin, .is-active .map-pin, .result[aria-current="true"] .rank { background: var(--accent); color: #fff; }
+    .is-active .map-pin { border-color: #fff; outline: 2px solid var(--accent); }
+    .popup-photo { display: block; width: 240px; max-width: 100%; height: auto; max-height: min(220px, 32vh); object-fit: contain; margin-top: 8px; }
+    #map .leaflet-popup-content-wrapper, #map .leaflet-bar,
+    #map .leaflet-bar a:first-child, #map .leaflet-bar a:last-child { border-radius: 0; }
+
+    @media (max-width: 760px), (max-height: 520px) {
+      #content { height: auto; grid-template: "search" auto "map" auto "results" auto / minmax(0, 1fr); }
+      #map { height: 55vh; height: 55svh; min-height: 240px; }
+      .search-panel, #results { padding: 12px 14px; border-inline-start: 0; }
+      h1 { margin-bottom: 10px; font-size: 1.2rem; }
+    }
   </style>
 </head>
 <body>
-  <div id="bar">
-    <input type="file" id="file" accept="image/*">
-    <button id="go">Найти место</button>
-    <span id="status"></span>
-  </div>
-  <div id="map"></div>
+  <main id="content">
+    <section class="search-panel" aria-labelledby="search-title">
+      <p class="brand">Backyard GeoInt</p>
+      <h1 id="search-title">Найти место по фото</h1>
+      <form id="bar" action="/api/locate" method="post" enctype="multipart/form-data">
+        <div class="upload-row">
+          <input type="file" id="file" name="file" accept="image/*" aria-label="Фото для поиска" required>
+          <button type="submit" id="go">Найти место</button>
+        </div>
+        <figure id="query-preview" hidden>
+          <img id="query-photo" alt="Выбранное фото для поиска">
+        </figure>
+        <details id="settings">
+          <summary>Настройки поиска</summary>
+          <div class="fields">
+            <label>Кандидатов <input type="number" id="candidates" min="1" max="20" value="5" required></label>
+            <label>Мин. сходство <input type="number" id="min-similarity" min="-1" max="1" step="any" placeholder="Без порога"></label>
+          </div>
+        </details>
+      </form>
+      <p id="status" role="status"></p>
+    </section>
+    <div id="map" role="region" aria-label="Карта найденных мест"></div>
+    <section id="results" aria-labelledby="results-title">
+      <div class="results-heading">
+        <h2 id="results-title">Найденные места</h2>
+        <span id="count" class="count" hidden></span>
+      </div>
+      <p id="empty">Загрузите фото, чтобы найти похожие места на карте.</p>
+      <ol id="matches" role="list"></ol>
+      <p id="address-credit" hidden>Адреса приблизительные · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a></p>
+    </section>
+  </main>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
     const map = L.map("map").setView([54.77, 56.06], 13);
     map.attributionControl.setPrefix(false);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
       { attribution: "© OpenStreetMap" }).addTo(map);
-    let layer = L.layerGroup().addTo(map);
+    const layer = L.layerGroup().addTo(map);
+    const stacked = window.matchMedia("(max-width: 760px), (max-height: 520px)");
+    const form = document.getElementById("bar");
+    const fileInput = document.getElementById("file");
+    const queryPreview = document.getElementById("query-preview");
+    const queryPhoto = document.getElementById("query-photo");
+    const statusText = document.getElementById("status");
+    const list = document.getElementById("matches");
+    const count = document.getElementById("count");
+    const empty = document.getElementById("empty");
+    const addressCredit = document.getElementById("address-credit");
+    const go = document.getElementById("go");
+    const settings = document.getElementById("settings");
+    const candidates = document.getElementById("candidates");
+    const minSimilarity = document.getElementById("min-similarity");
+    let selected = null;
+    let addressLookup;
+    let previewUrl;
 
-    document.getElementById("go").onclick = async () => {
-      const f = document.getElementById("file").files[0];
-      const st = document.getElementById("status");
-      if (!f) { st.textContent = "Выберите фото"; return; }
-      st.textContent = "Ищем…";
-      const fd = new FormData(); fd.append("file", f);
-      const r = await fetch("/api/locate?k=5", { method: "POST", body: fd });
-      if (!r.ok) { st.textContent = (await r.json()).detail; return; }
-      const { matches } = await r.json();
-      layer.clearLayers();
-      const pts = matches.map(m => {
-        const icon = L.divIcon({
-          className: "", iconSize: [28, 28],
-          html: `<div style="background:${m.rank === 1 ? "#d9534f" : "#337ab7"};color:#fff;
-                 border-radius:50%;width:28px;height:28px;line-height:28px;text-align:center;
-                 font-weight:bold">${m.rank}</div>`
-        });
-        L.marker([m.lat, m.lon], { icon }).addTo(layer).bindPopup(
-          `<b>Вариант ${m.rank}</b><br>Сходство: ${m.similarity}<br>
-           <img src="${m.photo}" width="240">`);
-        return [m.lat, m.lon];
+    fileInput.addEventListener("change", () => {
+      queryPreview.hidden = true;
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      const file = fileInput.files[0];
+      previewUrl = file ? URL.createObjectURL(file) : undefined;
+      if (previewUrl) queryPhoto.src = previewUrl;
+      else queryPhoto.removeAttribute("src");
+    });
+    queryPhoto.addEventListener("load", () => { queryPreview.hidden = !previewUrl; });
+    queryPhoto.addEventListener("error", () => { queryPreview.hidden = true; });
+
+    function selectResult(entry) {
+      if (selected) {
+        selected.button.removeAttribute("aria-current");
+        selected.marker.getElement().classList.remove("is-active");
+        selected.marker.setZIndexOffset(0);
+      }
+      selected = entry;
+      if (selected) {
+        selected.button.setAttribute("aria-current", "true");
+        selected.marker.getElement().classList.add("is-active");
+        selected.marker.setZIndexOffset(500);
+      }
+    }
+
+    function makePopup(m, marker) {
+      const popup = document.createElement("div");
+      const title = document.createElement("strong");
+      title.textContent = `Вариант ${m.rank}`;
+      popup.append(title, document.createElement("br"), `Сходство: ${m.similarity}`, document.createElement("br"));
+      if (m.photo) {
+        const photo = document.createElement("img");
+        photo.className = "popup-photo";
+        photo.alt = `Фото из базы: вариант ${m.rank}`;
+        photo.addEventListener("load", () => marker.getPopup().update(), { once: true });
+        photo.addEventListener("error", () => {
+          photo.replaceWith("Фото из базы недоступно");
+          marker.getPopup().update();
+        }, { once: true });
+        photo.src = m.photo;
+        popup.append(photo);
+      } else {
+        popup.append("Фото из базы недоступно");
+      }
+      return popup;
+    }
+
+    function addMatch(m, addressesEnabled) {
+      const point = [m.lat, m.lon];
+      const pin = document.createElement("span");
+      pin.className = "map-pin";
+      pin.textContent = m.rank;
+      const icon = L.divIcon({
+        className: m.rank === 1 ? "match-marker is-best" : "match-marker",
+        iconSize: [30, 30], html: pin,
       });
-      map.fitBounds(pts, { maxZoom: 17, padding: [40, 40] });
-      st.textContent = `Лучшее сходство: ${matches[0].similarity}`;
-    };
+      const marker = L.marker(point, { icon, title: `Вариант ${m.rank}` }).addTo(layer);
+      let popup;
+      marker.bindPopup(() => (popup ??= makePopup(m, marker)), { maxWidth: 250 });
+
+      const item = document.createElement("li");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "result";
+      const rank = document.createElement("span");
+      rank.className = "rank";
+      rank.setAttribute("aria-hidden", "true");
+      rank.textContent = m.rank;
+      const info = document.createElement("span");
+      const label = document.createElement("span");
+      label.className = "result-label";
+      label.textContent = `Вариант ${m.rank}`;
+      if (m.rank === 1) {
+        const best = document.createElement("span");
+        best.className = "best";
+        best.textContent = "Лучшее совпадение";
+        label.append(best);
+      }
+      const address = document.createElement("span");
+      address.className = "address";
+      address.textContent = addressesEnabled ? "Уточняем адрес…" : "Определение адресов отключено";
+      const score = document.createElement("span");
+      score.className = "score";
+      score.textContent = `Сходство: ${m.similarity}`;
+      info.append(label, address, score);
+      button.append(rank, info);
+      item.append(button);
+      list.append(item);
+
+      const entry = { button, marker };
+      marker.on("popupopen", () => {
+        selectResult(entry);
+        if (!stacked.matches) button.scrollIntoView({ block: "nearest" });
+      });
+      button.addEventListener("click", () => {
+        if (stacked.matches) map.getContainer().scrollIntoView({ block: "nearest" });
+        map.panTo(point, { animate: false });
+        marker.openPopup();
+      });
+      return { point, address };
+    }
+
+    async function loadAddresses(entries, signal) {
+      for (const { point: [lat, lon], address } of entries) {
+        if (signal.aborted) return;
+        try {
+          const params = new URLSearchParams({ lat, lon });
+          const response = await fetch(`/api/address?${params}`, { signal });
+          if (!response.ok) throw new Error();
+          const result = await response.json();
+          address.textContent = result.address || "Адрес не найден";
+        } catch {
+          if (signal.aborted) return;
+          address.textContent = "Адрес недоступен";
+        }
+      }
+    }
+
+    function showEmpty(message) {
+      empty.textContent = message;
+      empty.hidden = false;
+    }
+
+    form.addEventListener("invalid", (event) => {
+      if (settings.contains(event.target)) settings.open = true;
+    }, true);
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const params = new URLSearchParams({ k: candidates.value });
+      if (minSimilarity.value !== "") {
+        params.set("min_similarity", String(minSimilarity.valueAsNumber));
+      }
+      addressLookup?.abort();
+      selectResult(null);
+      layer.clearLayers();
+      list.replaceChildren();
+      empty.hidden = true;
+      count.hidden = true;
+      addressCredit.hidden = true;
+      statusText.textContent = "Ищем…";
+      go.disabled = true;
+      try {
+        const response = await fetch(`/api/locate?${params}`, { method: "POST", body: new FormData(form) });
+        if (!response.ok) {
+          const { detail } = await response.json().catch(() => ({}));
+          statusText.textContent = typeof detail === "string" ? detail : `Ошибка поиска (HTTP ${response.status})`;
+          showEmpty("Не удалось получить результаты.");
+          return;
+        }
+        const { matches, addresses_enabled: addressesEnabled } = await response.json();
+        if (matches.length === 0) {
+          statusText.textContent = "Совпадений не найдено";
+          showEmpty(params.has("min_similarity") ? "Попробуйте снизить порог сходства." : "Попробуйте загрузить другое фото.");
+          return;
+        }
+        const entries = matches.map(m => addMatch(m, addressesEnabled));
+        map.fitBounds(entries.map(({ point }) => point), { maxZoom: 17, padding: [40, 40] });
+        count.textContent = matches.length;
+        count.hidden = false;
+        statusText.textContent = `Найдено: ${matches.length}. Лучшее сходство: ${matches[0].similarity}`;
+        if (addressesEnabled) {
+          addressCredit.hidden = false;
+          addressLookup = new AbortController();
+          void loadAddresses(entries, addressLookup.signal);
+        }
+      } catch {
+        statusText.textContent = "Не удалось выполнить поиск. Попробуйте ещё раз.";
+        showEmpty("Не удалось получить результаты.");
+      } finally {
+        go.disabled = false;
+      }
+    });
   </script>
 </body>
 </html>

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111715">
+  <title>Стол поиска — 3D</title>
+  <link rel="stylesheet" href="/assets/style.css">
+  <script type="module" src="/assets/app.js"></script>
+</head>
+<body>
+  <main id="stage" inert aria-hidden="true">
+    <div id="viewport" aria-label="Трёхмерный стол с картой"></div>
+    <div id="scene-fallback" hidden>3D-сцена недоступна в этом браузере. Результаты поиска можно открыть внизу экрана.</div>
+    <header class="stage-bar">
+      <div>
+        <p class="eyebrow">ПОИСК ПО ФОТО / 03</p>
+        <h1 id="stage-title" tabindex="-1">Стол поиска</h1>
+        <p id="stage-status" role="status"></p>
+      </div>
+      <div class="view-actions">
+        <button id="overhead" class="outline" type="button" hidden>Вид сверху</button>
+        <button id="back" class="outline" type="button">Новое фото</button>
+      </div>
+    </header>
+    <section id="results" class="results" aria-label="Найденные места" hidden>
+      <figure id="results-preview" class="query-preview" hidden>
+        <img id="results-photo" alt="Фото, по которому выполнен поиск">
+        <figcaption>ВАШЕ ФОТО</figcaption>
+      </figure>
+      <p class="eyebrow">КАНДИДАТЫ</p>
+      <div id="ranks" class="ranks"></div>
+    </section>
+    <aside id="detail" class="detail" aria-label="Выбранное совпадение" hidden>
+      <button id="close-detail" class="outline close" type="button" aria-label="Закрыть карточку">×</button>
+      <h2 id="detail-title"></h2>
+      <p id="detail-meta"></p>
+      <img id="detail-photo" hidden alt="Снимок найденного места">
+      <p id="detail-missing" hidden>Снимок отсутствует в локальной базе.</p>
+      <a id="detail-source" target="_blank" rel="noopener noreferrer" hidden>Снимок на Mapillary ↗</a>
+    </aside>
+    <footer class="stage-footer">
+      <span id="gesture" hidden>Потяните карту, чтобы повернуть стол</span>
+      <span id="map-note" hidden></span>
+      <a id="attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" hidden>© OpenStreetMap</a>
+    </footer>
+  </main>
+
+  <section id="upload-screen" aria-labelledby="upload-title">
+    <div class="shutter left" aria-hidden="true"></div>
+    <div class="shutter right" aria-hidden="true"></div>
+    <form id="upload-panel" action="/api/locate" method="post" enctype="multipart/form-data">
+      <p class="eyebrow"><span class="dot"></span> ПОИСК МЕСТА</p>
+      <h2 id="upload-title">Загрузите фото</h2>
+      <p class="intro-copy">Один снимок — и посмотрим, где он мог быть сделан.</p>
+      <input type="file" id="file" name="file" accept="image/*" required aria-label="Фото для поиска">
+      <label class="file-picker" for="file"><span>Выбрать фото</span><span id="filename">До 15 МБ</span><span aria-hidden="true">↗</span></label>
+      <figure id="upload-preview" class="query-preview" hidden>
+        <img id="upload-photo" alt="Выбранное фото для поиска">
+      </figure>
+      <button id="search" type="submit" disabled>Найти место <span aria-hidden="true">→</span></button>
+      <p id="upload-status" role="status"></p>
+    </form>
+  </section>
+</body>
+</html>
