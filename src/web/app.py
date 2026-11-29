@@ -1,9 +1,7 @@
 from contextlib import asynccontextmanager
-
 from fastapi import FastAPI, File, HTTPException, Query, Request, UploadFile
 from PIL import Image
 from fastapi.responses import FileResponse
-
 from src.models.extract import extract_image, load_model
 from src.search import PlaceIndex
 
@@ -12,16 +10,15 @@ from src.search import PlaceIndex
 async def lifespan(app: FastAPI):
 
     # Загружаем один раз при старте сервера, а не на каждый запрос.
-    app.state.index = PlaceIndex.load("artifacts/index/district")
+    app.state.index = PlaceIndex.load("artifacts/index/ufa")
     app.state.model = load_model(
-        checkpoint_path="mixvpr_best.pt",
+        checkpoint_path="checkpoints/mixvpr_best.pt",
         descriptor_dim=app.state.index.dimension,
     )
     yield
 
 
 app = FastAPI(lifespan=lifespan)
-#app = FastAPI()
 
 @app.post("/api/locate")
 async def locate(
@@ -47,30 +44,12 @@ async def locate(
                 "lat": match.metadata["lat"],
                 "lon": match.metadata["lon"],
                 "similarity": match.similarity,
-                #"photo": photo_data_url(match.metadata["path"]),
             }
             for match in matches
         ]
     }
-    """
-    return {
-        "matches": [
-            {
-                "rank": 1,
-                "lat": 54.7714,
-                "lon": 56.0662,
-                "similarity": 0.92,
-                "photo": "/demo/photo.jpg"
-            }
-        ]
-    }"""
 
 @app.get("/")
 def page():
     return FileResponse("src/web/static/index.html")
 
-"""
-@app.get("/")
-async def root():
-    return {"message": "Hello World"}
-    """
