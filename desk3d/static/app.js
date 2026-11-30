@@ -1,3 +1,5 @@
+import { creditsPlayer } from "./credits/player.js";
+
 const byId = id => document.getElementById(id);
 const form = byId("upload-panel");
 const input = byId("file");
@@ -6,6 +8,13 @@ const upload = byId("upload-screen");
 const sceneHost = byId("viewport");
 const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
 let sceneModule, desk, run, sceneBroken = false;
+const player = creditsPlayer({
+  showTour: tour => desk?.showTour(tour),
+  redraw: () => desk?.redraw(),
+  restoreFocus: () => byId(byId("authors-key").hidden ? "stage-title" : "authors-key").focus({ preventScroll: true }),
+  reducedMotion: motion,
+});
+const searchPhotos = () => (run?.matches || []).map(match => match.photo).filter(Boolean);
 let previewUrl;
 const previews = [
   { frame: byId("upload-preview"), image: byId("upload-photo") },
@@ -99,6 +108,7 @@ byId("close-detail").addEventListener("click", () => {
 
 function showFallback() {
   byId("scene-fallback").hidden = false;
+  byId("lamp-key").hidden = byId("authors-key").hidden = true;
   byId("overhead").hidden = byId("gesture").hidden = byId("attribution").hidden = byId("map-note").hidden = true;
 }
 
@@ -118,6 +128,13 @@ async function openScene(current) {
       if (current !== run) return;
       desk = createDesk(sceneHost, {
         onPick: openDetail,
+        onLight(enabled) {
+          byId("authors-key").hidden = enabled;
+          byId("lamp-key").setAttribute("aria-pressed", String(enabled));
+          byId("gesture").textContent = !enabled ? "Нажмите на надпись «Авторы» на столе" : "Потяните стол, чтобы повернуть его · Нажмите на лампу";
+          if (!enabled) void player.prepare(searchPhotos()).catch(() => {});
+        },
+        onAuthors: () => player.open(searchPhotos()),
         onMap(loaded, total) {
           const note = byId("map-note");
           note.hidden = loaded > 0 && loaded === total;
@@ -126,6 +143,7 @@ async function openScene(current) {
         onLost() {
           sceneBroken = true;
           if (run) run.ready = false;
+          player.close();
           sceneHost.replaceChildren();
           showFallback();
         },
@@ -134,7 +152,7 @@ async function openScene(current) {
     if (current !== run) return;
     desk.open(motion.matches);
     current.ready = true;
-    byId("overhead").hidden = byId("gesture").hidden = false;
+    byId("lamp-key").hidden = byId("overhead").hidden = byId("gesture").hidden = false;
     plot(current);
   } catch {
     if (current !== run) return;
@@ -158,6 +176,22 @@ function renderRanks(matches) {
   byId("results").hidden = !matches.length;
 }
 
+function enterDesk(message) {
+  const current = { controller: new AbortController(), ready: false };
+  run = current;
+  byId("scene-fallback").hidden = true;
+  byId("stage-status").textContent = message;
+  showStage();
+  void openScene(current);
+  return current;
+}
+
+byId("explore").addEventListener("click", () => {
+  if (!run) enterDesk("");
+});
+byId("lamp-key").addEventListener("click", () => desk?.toggleLight());
+byId("authors-key").addEventListener("click", () => player.open(searchPhotos()));
+
 form.addEventListener("submit", async event => {
   event.preventDefault();
   const file = input.files[0];
@@ -166,12 +200,7 @@ form.addEventListener("submit", async event => {
     byId("upload-status").textContent = "Размер фото должен быть не больше 15 МБ.";
     return;
   }
-  const current = { controller: new AbortController(), ready: false };
-  run = current;
-  byId("scene-fallback").hidden = true;
-  byId("stage-status").textContent = "Сравниваем снимок с уличными кадрами…";
-  showStage();
-  void openScene(current);
+  const current = enterDesk("Сравниваем снимок с уличными кадрами…");
   const data = new FormData();
   data.append("file", file);
   try {
@@ -195,6 +224,7 @@ byId("back").addEventListener("click", () => {
   run = undefined;
   closeDetail();
   desk?.stop();
+  byId("lamp-key").hidden = byId("authors-key").hidden = true;
   byId("ranks").replaceChildren();
   byId("results").hidden = byId("overhead").hidden = byId("gesture").hidden = byId("attribution").hidden = byId("map-note").hidden = true;
   form.reset();

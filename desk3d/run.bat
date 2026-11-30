@@ -8,6 +8,6 @@ for %%I in ("%~dp0..") do set "ROOT=%%~fI"
 if not defined PORT set "PORT=8002"
 
 :: Запускаем uvicorn через uv с передачей всех дополнительных аргументов (%*)
-uv run --project "%ROOT%" uvicorn --app-dir "%ROOT%" desk3d.app:app --host 127.0.0.1 --port %PORT% %*
+uv run --project "%ROOT%" --extra web python -m uvicorn --app-dir "%ROOT%" desk3d.app:app --host 127.0.0.1 --port %PORT% %*
 
 pause

@@ -13,3 +13,6 @@ preview_*.jpg
 *.pth
 .idea/
 check_pipeline.py
+*.mp3
+/desk3d/static/credits/*.jpg
+uv.lock

@@ -96,11 +96,14 @@ function addFurniture(scene) {
   const base = new T.Vector3(-5.72, .10, -2.72);
   const elbow = new T.Vector3(-5.72, 2.08, -2.72);
   const lamp = new T.Vector3(-5.18, 2.52, -2.45);
-  cylinder(scene, green, .50, .59, .16, base.x, .075, base.z);
-  rod(scene, brass, base, elbow, .051);
-  rod(scene, brass, elbow, lamp, .043);
-  cylinder(scene, green, .22, .58, .43, lamp.x, lamp.y - .15, lamp.z).rotation.z = -.15;
-  cylinder(scene, new T.MeshBasicMaterial({ color: "#ffe2a6" }), .41, .42, .021, lamp.x - .03, lamp.y - .372, lamp.z).rotation.z = -.15;
+  const fixture = new T.Group();
+  scene.add(fixture);
+  cylinder(fixture, green, .50, .59, .16, base.x, .075, base.z);
+  rod(fixture, brass, base, elbow, .051);
+  rod(fixture, brass, elbow, lamp, .043);
+  cylinder(fixture, green, .22, .58, .43, lamp.x, lamp.y - .15, lamp.z).rotation.z = -.15;
+  const bulb = new T.MeshBasicMaterial({ color: "#ffe2a6" });
+  cylinder(fixture, bulb, .41, .42, .021, lamp.x - .03, lamp.y - .372, lamp.z).rotation.z = -.15;
   const glow = new T.PointLight("#ffe0ad", 38, 7.5, 2);
   glow.position.set(lamp.x, lamp.y - .46, lamp.z);
   scene.add(glow);
@@ -137,6 +140,25 @@ function addFurniture(scene) {
   rim.rotation.x = Math.PI / 2;
   cylinder(scene, mat("#35231a", .29), .337, .337, .02, 5.64, .573, -2.30);
   position(mesh(new T.TorusGeometry(.17,.045,10,24), mug, scene), 5.99, .31, -2.30);
+
+  const ink = canvasSurface(640, 200);
+  const pen = ink.ctx;
+  pen.strokeStyle = "#fff";
+  pen.lineWidth = 5;
+  pen.lineCap = "round";
+  pen.lineJoin = "round";
+  pen.beginPath();
+  for (const [x, y] of [[39,32],[596,25],[604,157],[579,172],[36,177],[30,49],[45,34]]) pen.lineTo(x, y);
+  pen.stroke();
+  pen.fillStyle = "#fff";
+  pen.font = 'italic bold 104px "Segoe Print", Georgia, serif';
+  pen.textAlign = "center";
+  pen.fillText("Авторы", 320, 134);
+  const writing = flat(scene, new T.MeshStandardMaterial({
+    map: ink.texture, transparent: true, depthWrite: false, roughness: 1,
+  }), 3.05, .95, -2.2, .015, 3.86);
+  writing.rotation.z = -.045;
+  return { fixture, glow, bulb, writing };
 }
 
 function grid(surface) {
@@ -217,7 +239,7 @@ function disposeObject(group) {
   group.removeFromParent();
 }
 
-export function createDesk(host, { onPick, onMap, onLost }) {
+export function createDesk(host, { onPick, onMap, onLost, onLight, onAuthors }) {
   const scene = new T.Scene();
   scene.background = new T.Color("#202820");
   scene.fog = new T.Fog("#202820", 29, 66);
@@ -230,9 +252,10 @@ export function createDesk(host, { onPick, onMap, onLost }) {
   renderer.toneMappingExposure = 1.12;
   renderer.domElement.setAttribute("aria-hidden", "true");
   host.append(renderer.domElement);
-  addFurniture(scene);
+  const { fixture, glow, bulb, writing } = addFurniture(scene);
 
-  scene.add(new T.HemisphereLight("#fff1d1", "#858674", 2.2));
+  const ambient = new T.HemisphereLight("#fff1d1", "#858674", 2.2);
+  scene.add(ambient);
   const daylight = new T.DirectionalLight("#fff3d9", 2.7);
   daylight.position.set(-5, 9, 5);
   daylight.castShadow = true;
@@ -259,6 +282,17 @@ export function createDesk(host, { onPick, onMap, onLost }) {
   let frame = 0, active = false, reduced = false, version = 0, selected;
   let flightStart = 0, flightMs = 0, dropStart = 0;
   let drag = null;
+  let tour = null;
+
+  function setLampLit(lit) {
+    writing.visible = !lit;
+    glow.visible = lit;
+    bulb.color.set(lit ? "#ffe2a6" : "#665e50");
+    ambient.intensity = lit ? 2.2 : .32;
+    daylight.intensity = lit ? 2.7 : .24;
+    onLight(lit);
+    requestDraw();
+  }
 
   function resize() {
     const w = host.clientWidth || 1, h = host.clientHeight || 1;
@@ -273,7 +307,7 @@ export function createDesk(host, { onPick, onMap, onLost }) {
 
   function updateCamera(now) {
     const tangent = Math.tan(T.MathUtils.degToRad(camera.fov / 2));
-    const distance = Math.max(11.25, (width / 2 + .65) / (tangent * camera.aspect) + .85);
+    const distance = Math.max(11.25, (width / 2 + 1.85) / (tangent * camera.aspect) + .85);
     end.setFromSpherical(spherical.set(distance * zoom, phi, theta)).add(target);
     if (flightMs && now < flightStart + flightMs) {
       const from = new T.Vector3(.57, .40, .716).multiplyScalar(distance + 7.2).add(target);
@@ -289,6 +323,10 @@ export function createDesk(host, { onPick, onMap, onLost }) {
 
   function draw(now) {
     frame = 0;
+    if (tour) {
+      if (tour.render(renderer, camera.aspect, now)) requestDraw();
+      return;
+    }
     updateCamera(now);
     for (const [i, item] of items.entries()) {
       const elapsed = now - dropStart - i * 155;
@@ -303,6 +341,7 @@ export function createDesk(host, { onPick, onMap, onLost }) {
       item.anchor.visible = item.pin.visible;
       item.card.quaternion.copy(camera.quaternion);
       item.card.material.opacity = cardProgress;
+      item.card.material.color.setScalar(glow.visible ? 1 : .25);
       item.card.scale.setScalar((.78 + cardProgress * .22) * (item.rank === selected ? 1.13 : 1));
     }
     renderer.render(scene, camera);
@@ -393,25 +432,36 @@ export function createDesk(host, { onPick, onMap, onLost }) {
     requestDraw();
   }
 
-  function hit(event) {
+  function hitTarget(event) {
     const rect = renderer.domElement.getBoundingClientRect();
     ray.setFromCamera(new T.Vector2((event.clientX - rect.left) / rect.width * 2 - 1, 1 - (event.clientY - rect.top) / rect.height * 2), camera);
     const targets = items.flatMap(item => [
       ...(item.card.visible ? [item.card] : []),
       ...(item.pin.visible ? item.pin.children.filter(part => part.userData.rank) : []),
     ]);
-    const clicked = ray.intersectObjects(targets, false)[0];
-    if (clicked) onPick(clicked.object.userData.rank);
+    targets.push(...fixture.children);
+    if (writing.visible) targets.push(writing);
+    return ray.intersectObjects(targets, false)[0]?.object;
+  }
+
+  function hit(event) {
+    const object = hitTarget(event);
+    if (object === writing) onAuthors();
+    else if (object?.parent === fixture) setLampLit(!glow.visible);
+    else if (object) onPick(object.userData.rank);
   }
 
   const canvas = renderer.domElement;
   canvas.addEventListener("pointerdown", event => {
-    if (event.button !== 0 || !active || performance.now() < flightStart + flightMs) return;
+    if (event.button !== 0 || !active || tour || performance.now() < flightStart + flightMs) return;
     drag = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: 0 };
     canvas.setPointerCapture(event.pointerId);
   });
   canvas.addEventListener("pointermove", event => {
-    if (drag?.id !== event.pointerId) return;
+    if (drag?.id !== event.pointerId) {
+      if (active && !tour && event.pointerType === "mouse") canvas.style.cursor = hitTarget(event) ? "pointer" : "";
+      return;
+    }
     const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
     drag.moved += Math.abs(dx) + Math.abs(dy);
     drag.x = event.clientX;
@@ -428,7 +478,7 @@ export function createDesk(host, { onPick, onMap, onLost }) {
   });
   canvas.addEventListener("pointercancel", () => { drag = null; });
   canvas.addEventListener("wheel", event => {
-    if (!active) return;
+    if (!active || tour) return;
     event.preventDefault();
     zoom = clamp(zoom * Math.exp(event.deltaY * .001), .62, 1.45);
     requestDraw();
@@ -443,6 +493,7 @@ export function createDesk(host, { onPick, onMap, onLost }) {
 
   function stop() {
     active = false;
+    tour = null;
     drag = null;
     cancelAnimationFrame(frame);
     frame = 0;
@@ -457,12 +508,16 @@ export function createDesk(host, { onPick, onMap, onLost }) {
       grid(map);
       phi = .36; theta = .04; zoom = 1;
       reduced = noMotion;
+      setLampLit(true);
       flightStart = performance.now() + (reduced ? 0 : 125);
       flightMs = reduced ? 0 : 1560;
       active = true;
       requestDraw();
     },
     setMatches,
+    toggleLight() { setLampLit(!glow.visible); },
+    showTour(player) { tour = player; drag = null; requestDraw(); },
+    redraw: requestDraw,
     select(rank) { selected = rank; requestDraw(); },
     overhead() { phi = .06; theta = 0; zoom = 1; requestDraw(); },
     stop,
