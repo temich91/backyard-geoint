@@ -1,5 +1,5 @@
 # Относительно desk3d/. Конфиги остальных сайтов не используются.
-index_dir: ../artifacts/index/district
-checkpoint_path: ../mixvpr_best.pt
-photo_dir: ../data/smoke
+index_dir: ../artifacts/index/ufa
+checkpoint_path: ../checkpoints/mixvpr_best.pt
+photo_dir: ../data/ufa
 mapillary_attribution: true
