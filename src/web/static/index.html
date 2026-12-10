@@ -3,390 +3,305 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#17231d">
+  <meta name="description" content="ДворБюро — поиск места съёмки по одной фотографии. Демонстрация визуального поиска по базе уличных снимков.">
   <title>ДворБюро — поиск места по фото</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <style>
-    :root {
-      --ink: #292219;
-      --muted: #685943;
-      --line: #cdbb98;
-      --surface: #f4ead4;
-      --sheet: #fff7e3;
-      --accent: #2a4c38;
-      --accent-soft: #e3ebdc;
-      --mono: ui-monospace, "Cascadia Mono", "Courier New", monospace;
-    }
-    * { box-sizing: border-box; }
-    body { margin: 0; color: var(--ink); background: var(--surface); font: 15px/1.45 system-ui, sans-serif; }
-    button, input, input::file-selector-button { font: inherit; border-radius: 0; }
-    button { cursor: pointer; }
-    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-
-    #content {
-      display: grid;
-      grid-template: "map search" auto "map results" minmax(0, 1fr) / minmax(0, 1fr) clamp(18rem, 25vw, 23rem);
-      height: 100vh;
-      height: 100dvh;
-    }
-    .map-desk {
-      grid-area: map; display: flex; min-width: 0; min-height: 0; padding: clamp(16px, 3vw, 38px);
-      background: radial-gradient(ellipse at 42% 13%, #79564170, transparent 72%),
-        repeating-linear-gradient(97deg, #30231e 0 2px, #34271f 2px 7px, #372920 7px 12px);
-    }
-    .map-paper {
-      position: relative; isolation: isolate; display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0;
-      padding: clamp(8px, 1.4vw, 15px); border: 1px solid #a3845f; background: #f2e7c9;
-      box-shadow: 6px 7px 0 #100b0869;
-    }
-    .map-paper::before, .map-paper::after {
-      content: ""; position: absolute; z-index: 850; top: 1px; width: 48px; height: 16px;
-      pointer-events: none; background: #e9c589ad; border-block: 1px solid #d4a762;
-    }
-    .map-paper::before { left: -10px; transform: rotate(-37deg); }
-    .map-paper::after { right: -10px; transform: rotate(37deg); }
-    .map-heading { margin: 0 0 8px; padding-inline: 24px; font: 800 .74rem/1.35 var(--mono); letter-spacing: .06em; }
-    #map {
-      flex: 1; min-width: 0; min-height: 0; border: 1px solid #9c8663;
-      background: repeating-linear-gradient(45deg, #dfd8ba 0 2px, #eee3c5 2px 17px);
-    }
-    #map .leaflet-tile-pane { filter: saturate(.68) sepia(.24); }
-    .search-panel, #results { min-width: 0; padding: 18px; border-inline-start: 1px solid var(--line); }
-    .search-panel { grid-area: search; background: var(--sheet); }
-    .brand { margin: 0 0 6px; color: var(--accent); font-size: .72rem; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
-    h1 { margin: 0 0 14px; font-size: 1.35rem; line-height: 1.2; }
-    .upload-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
-    #file { width: 100%; min-width: 0; color: var(--muted); font-size: .8rem; }
-    #file::file-selector-button, #go { border: 1px solid var(--line); padding: 8px 9px; font-size: .85rem; cursor: pointer; }
-    #file::file-selector-button { margin-inline-end: 6px; background: var(--surface); color: var(--ink); }
-    #go { border-color: var(--accent); background: var(--accent); color: #fff; font-weight: 650; }
-    #go:not(:disabled):hover { background: #365f46; }
-    #go:disabled { opacity: .65; cursor: wait; }
-    #query-preview { margin: 10px 0 0; padding: 6px; border: 1px solid var(--line); background: var(--surface); }
-    #query-photo { display: block; width: 100%; height: auto; max-height: min(170px, 22vh); object-fit: contain; }
-    #settings { margin-top: 12px; color: var(--muted); font-size: .85rem; }
-    #settings summary { width: fit-content; cursor: pointer; }
-    .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
-    .fields input { display: block; width: 100%; margin-top: 4px; padding: 5px 8px; border: 1px solid var(--line); background: var(--sheet); color: var(--ink); }
-    #status { margin: 10px 0 0; color: var(--muted); font-size: .85rem; overflow-wrap: anywhere; }
-    #status:empty { margin: 0; }
-
-    #results { grid-area: results; overflow: auto; border-block-start: 1px solid var(--line); }
-    .results-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    h2 { margin: 0; font-size: 1rem; }
-    .count, .best { background: var(--accent-soft); color: var(--accent); font-size: .75rem; font-weight: 700; }
-    .count { padding: 3px 9px; }
-    #empty { margin: 12px 0 0; color: var(--muted); font-size: .85rem; }
-    #matches { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
-    .result {
-      display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 10px;
-      width: 100%; padding: 10px; border: 1px solid var(--line);
-      background: var(--sheet); color: var(--ink); text-align: start;
-    }
-    .result:hover, .result[aria-current="true"] { border-color: var(--accent); }
-    .result[aria-current="true"] { background: var(--accent-soft); box-shadow: inset 3px 0 var(--accent); }
-    .result-label { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-weight: 700; }
-    .best { padding: 1px 6px; }
-    .address, .score { display: block; margin-top: 3px; color: var(--muted); font-size: .82rem; overflow-wrap: anywhere; }
-    .score { font-variant-numeric: tabular-nums; }
-    #address-credit { margin: 12px 0 0; color: var(--muted); font-size: .75rem; }
-    #address-credit a { color: var(--accent); }
-    .rank {
-      display: grid; place-items: center; width: 26px; height: 26px;
-      background: var(--accent-soft); color: var(--accent); font: 800 .8rem var(--mono);
-    }
-    .result[aria-current="true"] .rank { background: var(--accent); color: #fff; }
-    .map-pin { position: relative; display: block; width: 100%; height: 100%; }
-    .map-pin::after {
-      content: ""; position: absolute; top: 32px; left: 4px; width: 26px; height: 6px;
-      border-radius: 50%; background: #201a1759; transform: rotate(-13deg);
-    }
-    .pin-needle {
-      position: absolute; z-index: 1; top: 16px; left: 15px; width: 3px; height: 18px;
-      transform: rotate(13deg); background: linear-gradient(90deg, #66635a, #fff6dc 50%, #766b5a);
-    }
-    .pin-cap {
-      position: absolute; z-index: 2; top: 1px; left: 2px; display: grid; place-items: center; width: 27px; height: 25px;
-      border: 2px solid #721d21; border-radius: 50%; color: #fff9ed; font: 800 .79rem var(--mono);
-      background: radial-gradient(ellipse at 32% 22%, #f08369, #be443c 58%, #8f282b);
-      box-shadow: 2px 3px #43151c9a; text-shadow: 0 1px 2px #43151c;
-    }
-    .is-best .pin-cap { border-color: #70391f; background: radial-gradient(ellipse at 32% 22%, #ffbe69, #ad402e 69%); }
-    .is-active .pin-cap { outline: 2px solid #fff4c4; box-shadow: 0 0 0 4px #793d2d, 2px 3px 3px #43151c9a; }
-    .popup-body { max-width: var(--popup-width); overflow-wrap: anywhere; }
-    .popup-photo { display: block; width: var(--popup-width); height: auto; max-height: var(--popup-photo-height); object-fit: contain; margin-top: 8px; }
-    #map .leaflet-popup-content-wrapper, #map .leaflet-bar,
-    #map .leaflet-bar a:first-child, #map .leaflet-bar a:last-child { border-radius: 0; }
-    #map .leaflet-popup-content-wrapper, #map .leaflet-popup-tip, #map .leaflet-bar a { background: var(--sheet); color: var(--ink); }
-    #map .leaflet-bar a:hover { background: var(--surface); }
-    #map .leaflet-control-attribution { background: #fff7e3e6; color: var(--ink); }
-    #map .leaflet-control-attribution a { color: var(--accent); }
-
-    @media (max-width: 760px), (max-height: 520px) {
-      #content { height: auto; grid-template: "search" auto "map" auto "results" auto / minmax(0, 1fr); }
-      .map-desk { padding: 14px; }
-      .map-paper::before, .map-paper::after { width: 40px; }
-      #map { flex: 0 0 auto; height: 55vh; height: 55svh; min-height: 240px; }
-      .search-panel, #results { padding: 12px 14px; border-inline-start: 0; }
-      h1 { margin-bottom: 10px; font-size: 1.2rem; }
-    }
-  </style>
+  <link rel="stylesheet" href="/static/site.css">
 </head>
 <body>
-  <main id="content">
-    <section class="search-panel" aria-labelledby="search-title">
-      <p class="brand">ДворБюро</p>
-      <h1 id="search-title">Найти место по фото</h1>
-      <form id="bar" action="/api/locate" method="post" enctype="multipart/form-data">
-        <div class="upload-row">
-          <input type="file" id="file" name="file" accept="image/*" aria-label="Фото для поиска" required>
-          <button type="submit" id="go">Найти место</button>
-        </div>
-        <figure id="query-preview" hidden>
-          <img id="query-photo" alt="Выбранное фото для поиска">
-        </figure>
-        <details id="settings">
-          <summary>Настройки поиска</summary>
-          <div class="fields">
-            <label>Кандидатов <input type="number" id="candidates" min="1" max="20" value="5" required></label>
-            <label>Мин. сходство <input type="number" id="min-similarity" min="-1" max="1" step="any" placeholder="Без порога"></label>
-          </div>
-        </details>
-      </form>
-      <p id="status" role="status"></p>
-    </section>
-    <div class="map-desk">
-      <div class="map-paper">
-        <p class="map-heading" aria-hidden="true">КАРТА НАЙДЕННЫХ МЕСТ</p>
-        <div id="map" role="region" aria-label="Карта найденных мест"></div>
-      </div>
+  <a class="skip-link" href="#search">Перейти к поиску</a>
+
+  <header class="site-header">
+    <div class="wrap site-header__inner">
+      <a class="wordmark" href="#top" aria-label="ДворБюро — наверх">
+        <span class="wordmark__mark" aria-hidden="true">ДБ</span>
+        <span>ДворБюро</span>
+      </a>
+      <nav class="site-nav" aria-label="Разделы сайта">
+        <a href="#about">О проекте</a>
+        <a href="#how">Как это работает</a>
+        <a href="#search">Поиск</a>
+        <a href="#authors">Авторы</a>
+      </nav>
+      <a class="header-search" href="#search">К поиску</a>
     </div>
-    <section id="results" aria-labelledby="results-title">
-      <div class="results-heading">
-        <h2 id="results-title">Найденные места</h2>
-        <span id="count" class="count" hidden></span>
+  </header>
+
+  <main id="top">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="wrap hero__grid">
+        <div class="hero__copy">
+          <p class="eyebrow eyebrow--light"><span class="eyebrow__dot"></span> Visual place recognition</p>
+          <h1 id="hero-title">ДворБюро</h1>
+          <p class="hero__lead">Находит место съёмки по одной фотографии. Без подсказок, координат в EXIF и ручного перебора — только визуальное сходство.</p>
+          <div class="hero__actions">
+            <a class="button button--primary" href="#search">Найти место по фото <span aria-hidden="true">→</span></a>
+            <a class="button button--ghost" href="#how">Как это работает</a>
+          </div>
+          <p class="hero__tech" aria-label="Технологии проекта">
+            <span>MixVPR</span><span>ResNet50</span><span>FAISS</span><span>Mapillary</span>
+          </p>
+        </div>
+
+        <div class="hero__art" aria-hidden="true">
+          <figure class="hero__polaroid hero__polaroid--back">
+            <img class="js-photo" src="/photos/1000014517497055.jpg" alt="" loading="lazy">
+            <figcaption><span>база · кадр 2</span><span>54.7903, 55.8979</span></figcaption>
+          </figure>
+          <figure class="hero__polaroid hero__polaroid--front">
+            <img class="js-photo" src="/photos/1000021667420266.jpg" alt="" loading="lazy">
+            <figcaption><span>запрос · кадр 1</span><span>фото → карта</span></figcaption>
+          </figure>
+          <div class="hero__map-card">
+            <svg viewBox="0 0 320 280" role="presentation" focusable="false">
+              <rect width="320" height="280" fill="#efe3c4"/>
+              <path d="M-20 214 C60 188 104 206 160 178 S262 126 348 148" fill="none" stroke="#a9b9aa" stroke-width="22" stroke-linecap="round"/>
+              <path d="M-20 214 C60 188 104 206 160 178 S262 126 348 148" fill="none" stroke="#c5d1c2" stroke-width="10" stroke-linecap="round"/>
+              <path d="M-10 78 H330 M-10 152 H330 M42 -10 V290 M124 -10 V290 M208 -10 V290 M286 -10 V290" stroke="#fffaf0" stroke-width="13"/>
+              <path d="M-10 78 H330 M-10 152 H330 M42 -10 V290 M124 -10 V290 M208 -10 V290 M286 -10 V290" stroke="#dccca9" stroke-width="1.5"/>
+              <path d="M12 25 H34 V62 H12 Z M66 20 H108 V66 H66 Z M140 22 H190 V62 H140 Z M224 18 H270 V60 H224 Z M16 94 H38 V136 H16 Z M70 92 H112 V136 H70 Z M146 90 H194 V136 H146 Z M226 90 H272 V134 H226 Z M12 170 H36 V200 H12 Z M68 168 H114 V198 H68 Z M142 166 H192 V198 H142 Z M224 166 H270 V200 H224 Z" fill="#dfd3b1" stroke="#c8b894" stroke-width="1"/>
+              <path d="M-10 246 C50 232 98 250 152 238 S254 220 330 230" fill="none" stroke="#e6d8b5" stroke-width="26"/>
+              <path d="M-10 246 C50 232 98 250 152 238 S254 220 330 230" fill="none" stroke="#fffaf0" stroke-width="2" stroke-dasharray="9 7"/>
+              <g>
+                <circle cx="96" cy="120" r="13" fill="#a83a32" stroke="#fff7e3" stroke-width="3"/>
+                <text x="96" y="125" text-anchor="middle" fill="#fff7e3" font-family="monospace" font-size="12" font-weight="700">1</text>
+                <circle cx="176" cy="96" r="10" fill="#2a4c38" stroke="#fff7e3" stroke-width="3"/>
+                <text x="176" y="100" text-anchor="middle" fill="#fff7e3" font-family="monospace" font-size="10" font-weight="700">2</text>
+                <circle cx="228" cy="132" r="10" fill="#2a4c38" stroke="#fff7e3" stroke-width="3"/>
+                <text x="228" y="136" text-anchor="middle" fill="#fff7e3" font-family="monospace" font-size="10" font-weight="700">3</text>
+                <circle cx="154" cy="196" r="10" fill="#2a4c38" stroke="#fff7e3" stroke-width="3"/>
+                <text x="154" y="200" text-anchor="middle" fill="#fff7e3" font-family="monospace" font-size="10" font-weight="700">4</text>
+                <circle cx="66" cy="222" r="10" fill="#2a4c38" stroke="#fff7e3" stroke-width="3"/>
+                <text x="66" y="226" text-anchor="middle" fill="#fff7e3" font-family="monospace" font-size="10" font-weight="700">5</text>
+              </g>
+              <path d="M96 120 L176 96 L228 132 L154 196" fill="none" stroke="#a83a3273" stroke-width="1.5" stroke-dasharray="4 4"/>
+            </svg>
+            <span class="hero__map-caption">5 совпадений · радиус 50 м</span>
+          </div>
+          <span class="hero__stamp">фото → карта</span>
+        </div>
       </div>
-      <p id="empty">Загрузите фото, чтобы найти похожие места на карте.</p>
-      <ol id="matches" role="list"></ol>
-      <p id="address-credit" hidden>Адреса приблизительные · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a></p>
+    </section>
+
+    <section id="about" class="section about" aria-labelledby="about-title">
+      <div class="wrap about__grid">
+        <div class="section-heading">
+          <p class="eyebrow"><span class="eyebrow__dot"></span> О проекте</p>
+          <h2 id="about-title">Одна фотография —<br>одна точка на карте</h2>
+        </div>
+        <div class="about__body">
+          <p class="about__lead">ДворБюро — учебный проект по распознаванию образов. Он отвечает на простой вопрос: где в городе сделан этот снимок?</p>
+          <p class="about__copy">Модель MixVPR превращает фотографию в компактный вектор, а FAISS ищет похожие кадры в базе уличных снимков Mapillary. Координаты лучших совпадений появляются на карте — без метаданных и ручного поиска.</p>
+          <ul class="fact-list">
+            <li><strong>1 фото</strong><span>на входе — топ-5 мест на карте</span></li>
+            <li><strong>50 м</strong><span>радиус, в котором совпадение считается верным</span></li>
+            <li><strong>MixVPR + FAISS</strong><span>эмбеддинги и векторный поиск</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="how" class="section how" aria-labelledby="how-title">
+      <div class="wrap">
+        <div class="section-heading section-heading--split">
+          <div>
+            <p class="eyebrow"><span class="eyebrow__dot"></span> Принцип работы</p>
+            <h2 id="how-title">Как это работает</h2>
+          </div>
+          <p class="section-note">Модель не сравнивает пиксели напрямую: она ищет похожие по смыслу места среди сотен тысяч кадров.</p>
+        </div>
+
+        <div class="demo-grid">
+          <figure class="demo-photo">
+            <div class="demo-photo__frame">
+              <img class="js-photo" src="/photos/1000021667420266.jpg" alt="Пример уличной фотографии для поиска" loading="lazy">
+              <span class="demo-photo__badge">запрос</span>
+            </div>
+            <figcaption>
+              <strong>Ваша фотография</strong>
+              <span>уличный снимок без геометки</span>
+            </figcaption>
+          </figure>
+          <div class="demo-arrow" aria-hidden="true">→</div>
+          <div class="demo-map-card">
+            <div class="demo-map-card__head">
+              <p class="eyebrow">Результат поиска</p>
+              <span class="demo-map-card__count">5 кандидатов</span>
+            </div>
+            <div id="demo-map" role="img" aria-label="Пример карты с пятью найденными точками"></div>
+            <div class="demo-map-card__foot">
+              <span class="legend-dot" aria-hidden="true"></span>
+              <span>Похожие кадры из базы</span>
+              <span class="legend-spacer"></span>
+              <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>
+            </div>
+          </div>
+        </div>
+
+        <ol class="steps">
+          <li><span class="steps__num">01</span><strong>Снимок</strong><p>Вы загружаете фотографию места, которое нужно найти.</p></li>
+          <li><span class="steps__num">02</span><strong>Вектор</strong><p>MixVPR извлекает из кадра компактный визуальный дескриптор.</p></li>
+          <li><span class="steps__num">03</span><strong>Поиск</strong><p>FAISS сравнивает его с эмбеддингами базы и возвращает ближайшие.</p></li>
+          <li><span class="steps__num">04</span><strong>Карта</strong><p>Пять лучших совпадений появляются на карте с оценкой сходства.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section id="search" class="section search-section" aria-labelledby="search-title">
+      <div class="wrap">
+        <div class="section-heading section-heading--split search-heading">
+          <div>
+            <p class="eyebrow"><span class="eyebrow__dot"></span> Рабочая часть</p>
+            <h2 id="search-title">
+              Проверьте на своём фото
+              <span class="help">
+                <button class="help__trigger" type="button" aria-expanded="false" aria-controls="help-tip" aria-describedby="help-tip" aria-label="Инструкция по работе">(?)</button>
+                <span class="help__tip" id="help-tip" role="tooltip">
+                  <strong>Как пользоваться</strong>
+                  <span class="help__steps">
+                    <span>Выберите фотографию — JPG, PNG или WEBP.</span>
+                    <span>При необходимости откройте «Настройки поиска» и задайте число кандидатов или минимальное сходство.</span>
+                    <span>Нажмите «Найти место» и дождитесь результата.</span>
+                    <span>Нажмите на маркер на карте или выберите строку в списке — откроется кадр из базы.</span>
+                  </span>
+                  <span class="help__note">Загруженное фото используется только как запрос и не добавляется в базу. Адреса приблизительные.</span>
+                </span>
+              </span>
+            </h2>
+          </div>
+          <p class="section-note">Фото используется только как запрос и не добавляется в базу — на сервере оно не сохраняется.</p>
+        </div>
+
+        <div id="content" class="app-shell">
+          <section class="search-panel" aria-labelledby="panel-title">
+            <p class="brand">ДворБюро</p>
+            <h3 id="panel-title">Найти место по фото</h3>
+            <form id="bar" action="/api/locate" method="post" enctype="multipart/form-data">
+              <div class="upload-row">
+                <input type="file" id="file" name="file" accept="image/*" aria-label="Фото для поиска" required>
+                <button type="submit" id="go">Найти место</button>
+              </div>
+              <figure id="query-preview" hidden>
+                <img id="query-photo" alt="Выбранное фото для поиска">
+              </figure>
+              <details id="settings">
+                <summary>Настройки поиска</summary>
+                <div class="fields">
+                  <label>Кандидатов <input type="number" id="candidates" min="1" max="20" value="5" required></label>
+                  <label>Мин. сходство <input type="number" id="min-similarity" min="-1" max="1" step="any" placeholder="Без порога"></label>
+                </div>
+              </details>
+            </form>
+            <p id="status" role="status"></p>
+          </section>
+
+          <div class="map-desk">
+            <div class="map-paper">
+              <p class="map-heading" aria-hidden="true">КАРТА НАЙДЕННЫХ МЕСТ</p>
+              <div id="map" role="region" aria-label="Карта найденных мест"></div>
+            </div>
+          </div>
+
+          <section id="results" aria-labelledby="results-title">
+            <div class="results-heading">
+              <h3 id="results-title">Найденные места</h3>
+              <span id="count" class="count" hidden></span>
+            </div>
+            <p id="empty">Загрузите фото, чтобы найти похожие места на карте.</p>
+            <ol id="matches" role="list"></ol>
+            <p id="address-credit" hidden>Адреса приблизительные · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a></p>
+          </section>
+        </div>
+        <p class="app-footnote">Поиск по базе уличных снимков Уфы. Чем ближе кадр по ракурсу и освещению, тем точнее совпадение.</p>
+      </div>
+    </section>
+
+    <section id="authors" class="section authors" aria-labelledby="authors-title">
+      <div class="wrap">
+        <div class="section-heading section-heading--split">
+          <div>
+            <p class="eyebrow"><span class="eyebrow__dot"></span> Команда</p>
+            <h2 id="authors-title">Авторы проекта</h2>
+          </div>
+          <p class="section-note">Курс «Распознавание образов». Четыре человека, один общий пайплайн: от сбора данных до карты на экране.</p>
+        </div>
+
+        <ul class="author-grid">
+          <li class="author-card">
+            <div class="author-card__top"><span class="avatar avatar--1" aria-hidden="true">АМ</span><span class="author-card__index">01</span></div>
+            <h3>Альберт Мисюков</h3>
+            <p class="author-card__role">Сбор датасета</p>
+            <p class="author-card__bio">Уличные панорамы Mapillary: геометки, дедупликация и пространственный сплит на train, val и test.</p>
+          </li>
+          <li class="author-card">
+            <div class="author-card__top"><span class="avatar avatar--2" aria-hidden="true">АИ</span><span class="author-card__index">02</span></div>
+            <h3>Артем Иванов</h3>
+            <p class="author-card__role">Создание и обучение модели</p>
+            <p class="author-card__bio">Архитектура MixVPR на ResNet50, обучение на триплетах и выбор лучшего чекпоинта.</p>
+          </li>
+          <li class="author-card">
+            <div class="author-card__top"><span class="avatar avatar--3" aria-hidden="true">ГР</span><span class="author-card__index">03</span></div>
+            <h3>Георгий Романов</h3>
+            <p class="author-card__role">Векторный поиск и обучение</p>
+            <p class="author-card__bio">Индекс FAISS, метаданные снимков и Python API поиска. Помогал с обучением и проверкой модели.</p>
+          </li>
+          <li class="author-card">
+            <div class="author-card__top"><span class="avatar avatar--4" aria-hidden="true">КА</span><span class="author-card__index">04</span></div>
+            <h3>Камиль Асалхузин</h3>
+            <p class="author-card__role">Оценка качества</p>
+            <p class="author-card__bio">Recall@k, ошибка локализации в метрах и итоговая проверка на отложенном районе города.</p>
+          </li>
+        </ul>
+
+        <div class="desk3d-card">
+          <div class="desk3d-card__copy">
+            <p class="eyebrow"><span class="eyebrow__dot"></span> 3D-демонстрация</p>
+            <h3>Тот же поиск, но на рабочем столе</h3>
+            <p>Отдельный WebGL-эксперимент из папки <code>desk3d/</code>: карта, карточки снимков и кнопки становятся объектами трёхмерной сцены. Стол можно повернуть мышью или пальцем.</p>
+            <div class="desk3d-card__actions">
+              <button id="desk3d-start" class="button button--light" type="button">Запустить 3D-демо <span aria-hidden="true">↗</span></button>
+              <a id="desk3d-link" class="text-link" href="http://127.0.0.1:8002" target="_blank" rel="noopener noreferrer">Открыть в новой вкладке</a>
+            </div>
+            <p class="desk3d-card__note">Нужен запущенный <code>desk3d/run.bat</code> или <code>run.sh</code> на порту 8002.</p>
+          </div>
+          <div class="desk3d-card__stage" id="desk3d-stage">
+            <div class="desk3d-poster" aria-hidden="true">
+              <span class="desk3d-poster__label">desk3d / WebGL</span>
+              <span class="desk3d-poster__sheet">
+                <i class="desk3d-poster__pin" style="left:28%;top:34%"></i>
+                <i class="desk3d-poster__pin" style="left:62%;top:24%"></i>
+                <i class="desk3d-poster__pin" style="left:48%;top:58%"></i>
+                <i class="desk3d-poster__pin" style="left:76%;top:64%"></i>
+              </span>
+              <span class="desk3d-poster__caption">стол · карта · карточки</span>
+            </div>
+          </div>
+        </div>
+      </div>
     </section>
   </main>
+
+  <footer class="site-footer">
+    <div class="wrap site-footer__inner">
+      <div>
+        <a class="wordmark" href="#top">
+          <span class="wordmark__mark" aria-hidden="true">ДБ</span>
+          <span>ДворБюро</span>
+        </a>
+        <p>Поиск места по фотографии в пределах города. Учебный проект по распознаванию образов.</p>
+      </div>
+      <nav class="footer-nav" aria-label="Разделы сайта">
+        <a href="#about">О проекте</a>
+        <a href="#how">Как это работает</a>
+        <a href="#search">Поиск</a>
+        <a href="#authors">Авторы</a>
+      </nav>
+      <p class="footer-credit">Данные: Mapillary · Карты: © OpenStreetMap</p>
+    </div>
+  </footer>
+
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script>
-    const map = L.map("map").setView([54.77, 56.06], 13);
-    map.attributionControl.setPrefix(false);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-      { attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
-    const layer = L.layerGroup().addTo(map);
-    const stacked = window.matchMedia("(max-width: 760px), (max-height: 520px)");
-    const form = document.getElementById("bar");
-    const fileInput = document.getElementById("file");
-    const queryPreview = document.getElementById("query-preview");
-    const queryPhoto = document.getElementById("query-photo");
-    const statusText = document.getElementById("status");
-    const list = document.getElementById("matches");
-    const count = document.getElementById("count");
-    const empty = document.getElementById("empty");
-    const addressCredit = document.getElementById("address-credit");
-    const go = document.getElementById("go");
-    const settings = document.getElementById("settings");
-    const candidates = document.getElementById("candidates");
-    const minSimilarity = document.getElementById("min-similarity");
-    let selected = null;
-    let addressLookup;
-    let previewUrl;
-    const maxPopupWidth = 400;
-
-    function resizePopups() {
-      const { x, y } = map.getSize();
-      const style = map.getContainer().style;
-      style.setProperty("--popup-width", `${Math.max(1, Math.min(maxPopupWidth, x - 72))}px`);
-      style.setProperty("--popup-photo-height", `${Math.max(1, Math.min(360, y - 128))}px`);
-      if (selected?.marker.isPopupOpen()) selected.marker.getPopup().update();
-    }
-    map.on("resize", resizePopups);
-    resizePopups();
-
-    fileInput.addEventListener("change", () => {
-      queryPreview.hidden = true;
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
-      const file = fileInput.files[0];
-      previewUrl = file ? URL.createObjectURL(file) : undefined;
-      if (previewUrl) queryPhoto.src = previewUrl;
-      else queryPhoto.removeAttribute("src");
-    });
-    queryPhoto.addEventListener("load", () => { queryPreview.hidden = !previewUrl; });
-    queryPhoto.addEventListener("error", () => { queryPreview.hidden = true; });
-
-    function selectResult(entry) {
-      if (selected) {
-        selected.button.removeAttribute("aria-current");
-        selected.marker.getElement().classList.remove("is-active");
-        selected.marker.setZIndexOffset(selected.baseZIndex);
-      }
-      selected = entry;
-      if (selected) {
-        selected.button.setAttribute("aria-current", "true");
-        selected.marker.getElement().classList.add("is-active");
-        selected.marker.setZIndexOffset(selected.baseZIndex + 500);
-      }
-    }
-
-    function makePopup(m, marker) {
-      const popup = document.createElement("div");
-      popup.className = "popup-body";
-      const title = document.createElement("strong");
-      title.textContent = `Вариант ${m.rank}`;
-      popup.append(title, document.createElement("br"), `Сходство: ${m.similarity}`, document.createElement("br"));
-      if (m.photo) {
-        const photo = document.createElement("img");
-        photo.className = "popup-photo";
-        photo.alt = `Фото из базы: вариант ${m.rank}`;
-        photo.addEventListener("load", () => marker.getPopup().update(), { once: true });
-        photo.addEventListener("error", () => {
-          photo.replaceWith("Фото из базы недоступно");
-          marker.getPopup().update();
-        }, { once: true });
-        photo.src = m.photo;
-        popup.append(photo);
-      } else {
-        popup.append("Фото из базы недоступно");
-      }
-      return popup;
-    }
-
-    function addMatch(m, addressesEnabled) {
-      const point = [m.lat, m.lon];
-      const pin = document.createElement("span");
-      pin.className = "map-pin";
-      const needle = document.createElement("span");
-      needle.className = "pin-needle";
-      const cap = document.createElement("span");
-      cap.className = "pin-cap";
-      cap.textContent = m.rank;
-      pin.append(needle, cap);
-      const icon = L.divIcon({
-        className: m.rank === 1 ? "match-marker is-best" : "match-marker",
-        iconSize: [32, 39], iconAnchor: [14, 34], popupAnchor: [0, -30], html: pin,
-      });
-      const baseZIndex = m.rank === 1 ? 1000 : 0;
-      const marker = L.marker(point, { icon, title: `Вариант ${m.rank}`, zIndexOffset: baseZIndex }).addTo(layer);
-      let popup;
-      marker.bindPopup(() => (popup ??= makePopup(m, marker)), {
-        maxWidth: maxPopupWidth, autoPanPadding: [10, 10],
-      });
-
-      const item = document.createElement("li");
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "result";
-      const rank = document.createElement("span");
-      rank.className = "rank";
-      rank.setAttribute("aria-hidden", "true");
-      rank.textContent = m.rank;
-      const info = document.createElement("span");
-      const label = document.createElement("span");
-      label.className = "result-label";
-      label.textContent = `Вариант ${m.rank}`;
-      if (m.rank === 1) {
-        const best = document.createElement("span");
-        best.className = "best";
-        best.textContent = "Лучшее совпадение";
-        label.append(best);
-      }
-      const address = document.createElement("span");
-      address.className = "address";
-      address.textContent = addressesEnabled ? "Уточняем адрес…" : "Определение адресов отключено";
-      const score = document.createElement("span");
-      score.className = "score";
-      score.textContent = `Сходство: ${m.similarity}`;
-      info.append(label, address, score);
-      button.append(rank, info);
-      item.append(button);
-      list.append(item);
-
-      const entry = { button, marker, baseZIndex };
-      marker.on("popupopen", () => {
-        selectResult(entry);
-        if (!stacked.matches) button.scrollIntoView({ block: "nearest" });
-      });
-      button.addEventListener("click", () => {
-        if (stacked.matches) map.getContainer().scrollIntoView({ block: "nearest" });
-        map.panTo(point, { animate: false });
-        marker.openPopup();
-      });
-      return { point, address };
-    }
-
-    async function loadAddresses(entries, signal) {
-      for (const { point: [lat, lon], address } of entries) {
-        if (signal.aborted) return;
-        try {
-          const params = new URLSearchParams({ lat, lon });
-          const response = await fetch(`/api/address?${params}`, { signal });
-          if (!response.ok) throw new Error();
-          const result = await response.json();
-          address.textContent = result.address || "Адрес не найден";
-        } catch {
-          if (signal.aborted) return;
-          address.textContent = "Адрес недоступен";
-        }
-      }
-    }
-
-    function showEmpty(message) {
-      empty.textContent = message;
-      empty.hidden = false;
-    }
-
-    form.addEventListener("invalid", (event) => {
-      if (settings.contains(event.target)) settings.open = true;
-    }, true);
-    form.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      const params = new URLSearchParams({ k: candidates.value });
-      if (minSimilarity.value !== "") {
-        params.set("min_similarity", String(minSimilarity.valueAsNumber));
-      }
-      addressLookup?.abort();
-      selectResult(null);
-      layer.clearLayers();
-      list.replaceChildren();
-      empty.hidden = true;
-      count.hidden = true;
-      addressCredit.hidden = true;
-      statusText.textContent = "Ищем…";
-      go.disabled = true;
-      try {
-        const response = await fetch(`/api/locate?${params}`, { method: "POST", body: new FormData(form) });
-        if (!response.ok) {
-          const { detail } = await response.json().catch(() => ({}));
-          statusText.textContent = typeof detail === "string" ? detail : `Ошибка поиска (HTTP ${response.status})`;
-          showEmpty("Не удалось получить результаты.");
-          return;
-        }
-        const { matches, addresses_enabled: addressesEnabled } = await response.json();
-        if (matches.length === 0) {
-          statusText.textContent = "Совпадений не найдено";
-          showEmpty(params.has("min_similarity") ? "Попробуйте снизить порог сходства." : "Попробуйте загрузить другое фото.");
-          return;
-        }
-        const entries = matches.map(m => addMatch(m, addressesEnabled));
-        map.fitBounds(entries.map(({ point }) => point), { maxZoom: 17, padding: [40, 40] });
-        count.textContent = matches.length;
-        count.hidden = false;
-        statusText.textContent = `Найдено: ${matches.length}. Лучшее сходство: ${matches[0].similarity}`;
-        if (addressesEnabled) {
-          addressCredit.hidden = false;
-          addressLookup = new AbortController();
-          void loadAddresses(entries, addressLookup.signal);
-        }
-      } catch {
-        statusText.textContent = "Не удалось выполнить поиск. Попробуйте ещё раз.";
-        showEmpty("Не удалось получить результаты.");
-      } finally {
-        go.disabled = false;
-      }
-    });
-  </script>
+  <script src="/static/site.js"></script>
 </body>
 </html>
