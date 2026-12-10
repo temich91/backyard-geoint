@@ -103,5 +103,10 @@ def show_photo(request: Request, path: str):
 
 @app.get("/")
 def page(request: Request):
-    return FileResponse(request.app.state.config.page_path)
+    # HTML читается с диска при каждом запросе, но без этого заголовка
+    # браузер может показать закэшированную старую версию страницы.
+    return FileResponse(
+        request.app.state.config.page_path,
+        headers={"Cache-Control": "no-cache"},
+    )
 
