@@ -1,4 +1,4 @@
-/* ДворБюро: демонстрационная карта, поиск и вспомогательные элементы страницы. */
+/* Backyard Geoint: демонстрационная карта, поиск и вспомогательные элементы страницы. */
 
 const TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const OSM = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
@@ -6,15 +6,15 @@ const OSM = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap<
 /* ---------- Демонстрационная карта ---------- */
 
 const demoPoints = [
-  [54.77118, 56.01844],
-  [54.76974, 56.01712],
-  [54.77243, 56.01638],
-  [54.76902, 56.01983],
-  [54.77310, 56.01912],
+  [54.72234, 55.92527],
+  [54.72318, 55.92631],
+  [54.72154, 55.92655],
+  [54.72374, 55.92391],
+  [54.72095, 55.92354],
 ];
 
 const demoMap = L.map("demo-map", {
-  center: [54.771, 56.018],
+  center: [54.7223, 55.9253],
   zoom: 16,
   zoomControl: false,
   attributionControl: false,

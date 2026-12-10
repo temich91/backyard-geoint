@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#17231d">
-  <meta name="description" content="ДворБюро — поиск места съёмки по одной фотографии. Демонстрация визуального поиска по базе уличных снимков.">
-  <title>ДворБюро — поиск места по фото</title>
+  <meta name="description" content="Backyard Geoint — поиск места съёмки по одной фотографии. Демонстрация визуального поиска по базе уличных снимков.">
+  <title>Backyard Geoint — поиск места по фото</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="/static/site.css">
 </head>
@@ -14,9 +14,9 @@
 
   <header class="site-header">
     <div class="wrap site-header__inner">
-      <a class="wordmark" href="#top" aria-label="ДворБюро — наверх">
-        <span class="wordmark__mark" aria-hidden="true">ДБ</span>
-        <span>ДворБюро</span>
+      <a class="wordmark" href="#top" aria-label="Backyard Geoint — наверх">
+        <span class="wordmark__mark" aria-hidden="true">BG</span>
+        <span>Backyard Geoint</span>
       </a>
       <nav class="site-nav" aria-label="Разделы сайта">
         <a href="#about">О проекте</a>
@@ -33,7 +33,7 @@
       <div class="wrap hero__grid">
         <div class="hero__copy">
           <p class="eyebrow eyebrow--light"><span class="eyebrow__dot"></span> Visual place recognition</p>
-          <h1 id="hero-title">ДворБюро</h1>
+          <h1 id="hero-title">Backyard Geoint</h1>
           <p class="hero__lead">Находит место съёмки по одной фотографии. Без подсказок, координат в EXIF и ручного перебора — только визуальное сходство.</p>
           <div class="hero__actions">
             <a class="button button--primary" href="#search">Найти место по фото <span aria-hidden="true">→</span></a>
@@ -50,8 +50,8 @@
             <figcaption><span>база · кадр 2</span><span>54.7903, 55.8979</span></figcaption>
           </figure>
           <figure class="hero__polaroid hero__polaroid--front">
-            <img class="js-photo" src="/photos/1000021667420266.jpg" alt="" loading="lazy">
-            <figcaption><span>запрос · кадр 1</span><span>фото → карта</span></figcaption>
+            <img class="js-photo" src="/static/example/telecentr.png" alt="" loading="lazy">
+            <figcaption><span>запрос · телецентр</span><span>54.7223, 55.9253</span></figcaption>
           </figure>
           <div class="hero__map-card">
             <svg viewBox="0 0 320 280" role="presentation" focusable="false">
@@ -91,7 +91,7 @@
           <h2 id="about-title">Одна фотография —<br>одна точка на карте</h2>
         </div>
         <div class="about__body">
-          <p class="about__lead">ДворБюро — учебный проект по распознаванию образов. Он отвечает на простой вопрос: где в городе сделан этот снимок?</p>
+          <p class="about__lead">Backyard Geoint — учебный проект по распознаванию образов. Он отвечает на простой вопрос: где в городе сделан этот снимок?</p>
           <p class="about__copy">Модель MixVPR превращает фотографию в компактный вектор, а FAISS ищет похожие кадры в базе уличных снимков Mapillary. Координаты лучших совпадений появляются на карте — без метаданных и ручного поиска.</p>
           <ul class="fact-list">
             <li><strong>1 фото</strong><span>на входе — топ-5 мест на карте</span></li>
@@ -115,12 +115,12 @@
         <div class="demo-grid">
           <figure class="demo-photo">
             <div class="demo-photo__frame">
-              <img class="js-photo" src="/photos/1000021667420266.jpg" alt="Пример уличной фотографии для поиска" loading="lazy">
+              <img class="js-photo" src="/static/example/telecentr.png" alt="Телецентр в Уфе — пример фотографии для поиска" loading="lazy">
               <span class="demo-photo__badge">запрос</span>
             </div>
             <figcaption>
               <strong>Ваша фотография</strong>
-              <span>уличный снимок без геометки</span>
+              <span>Телецентр, Уфа — снимок без геометки</span>
             </figcaption>
           </figure>
           <div class="demo-arrow" aria-hidden="true">→</div>
@@ -175,7 +175,7 @@
 
         <div id="content" class="app-shell">
           <section class="search-panel" aria-labelledby="panel-title">
-            <p class="brand">ДворБюро</p>
+            <p class="brand">Backyard Geoint</p>
             <h3 id="panel-title">Найти место по фото</h3>
             <form id="bar" action="/api/locate" method="post" enctype="multipart/form-data">
               <div class="upload-row">
@@ -232,25 +232,25 @@
             <div class="author-card__top"><span class="avatar avatar--1" aria-hidden="true">АМ</span><span class="author-card__index">01</span></div>
             <h3>Альберт Мисюков</h3>
             <p class="author-card__role">Сбор датасета</p>
-            <p class="author-card__bio">Уличные панорамы Mapillary: геометки, дедупликация и пространственный сплит на train, val и test.</p>
+            <p class="author-card__bio">Модуль сбора данных с уличных фотографий Mapillary. Дедупликация данных. Пространственное разделение на train/validation.</p>
           </li>
           <li class="author-card">
             <div class="author-card__top"><span class="avatar avatar--2" aria-hidden="true">АИ</span><span class="author-card__index">02</span></div>
             <h3>Артем Иванов</h3>
             <p class="author-card__role">Создание и обучение модели</p>
-            <p class="author-card__bio">Архитектура MixVPR на ResNet50, обучение на триплетах и выбор лучшего чекпоинта.</p>
+            <p class="author-card__bio">Реализация архитектуры MixVPR на Pytorch. Модуль обучения модели на триплетах.</p>
           </li>
           <li class="author-card">
             <div class="author-card__top"><span class="avatar avatar--3" aria-hidden="true">ГР</span><span class="author-card__index">03</span></div>
             <h3>Георгий Романов</h3>
             <p class="author-card__role">Векторный поиск и обучение</p>
-            <p class="author-card__bio">Индекс FAISS, метаданные снимков и Python API поиска. Помогал с обучением и проверкой модели.</p>
+            <p class="author-card__bio">Создание индекса FAISS, уточнение метаданных снимков и Python API поиска. Непосредственно обучение модели.</p>
           </li>
           <li class="author-card">
             <div class="author-card__top"><span class="avatar avatar--4" aria-hidden="true">КА</span><span class="author-card__index">04</span></div>
             <h3>Камиль Асалхузин</h3>
             <p class="author-card__role">Оценка качества</p>
-            <p class="author-card__bio">Recall@k, ошибка локализации в метрах и итоговая проверка на отложенном районе города.</p>
+            <p class="author-card__bio">Автор идеи. Модуль измерения метрик качества обучения. Итоговая проверка модели на всех районах города.</p>
           </li>
         </ul>
 
@@ -286,8 +286,8 @@
     <div class="wrap site-footer__inner">
       <div>
         <a class="wordmark" href="#top">
-          <span class="wordmark__mark" aria-hidden="true">ДБ</span>
-          <span>ДворБюро</span>
+          <span class="wordmark__mark" aria-hidden="true">BG</span>
+          <span>Backyard Geoint</span>
         </a>
         <p>Поиск места по фотографии в пределах города. Учебный проект по распознаванию образов.</p>
       </div>

@@ -209,8 +209,9 @@ img { max-width: 100%; }
 }
 .hero h1 {
   margin: 18px 0 20px;
-  font: 700 clamp(3.2rem, 9.5vw, 7.4rem)/.88 var(--display);
+  font: 700 clamp(2.35rem, 6.2vw, 5.2rem)/.95 var(--display);
   letter-spacing: -.045em;
+  text-wrap: balance;
 }
 .hero__lead {
   max-width: 48ch;
@@ -272,6 +273,7 @@ img { max-width: 100%; }
 }
 .hero__polaroid--back { top: 8px; right: 0; width: 52%; transform: rotate(6deg); }
 .hero__polaroid--front { bottom: 6px; left: 0; z-index: 2; width: 62%; transform: rotate(-4deg); }
+.hero__polaroid--front img { aspect-ratio: 1 / 1; }
 .hero__polaroid.is-missing img { display: none; }
 .hero__polaroid.is-missing::before {
   content: "фото из базы";
@@ -369,7 +371,7 @@ img { max-width: 100%; }
 .demo-photo__frame img {
   display: block;
   width: 100%;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 1 / 1;
   object-fit: cover;
   background: repeating-linear-gradient(45deg, #e3d7ba 0 3px, #efe5cc 3px 14px);
   filter: saturate(.8) sepia(.08);
@@ -379,7 +381,7 @@ img { max-width: 100%; }
   content: "пример фото";
   display: grid;
   place-items: center;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 1 / 1;
   background: repeating-linear-gradient(45deg, #e3d7ba 0 3px, #efe5cc 3px 14px);
   color: #8b7a5f;
   font: 700 .7rem var(--mono);
