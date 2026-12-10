@@ -6,8 +6,12 @@ const input = byId("file");
 const stage = byId("stage");
 const upload = byId("upload-screen");
 const sceneHost = byId("viewport");
+const mapView = byId("map-view");
+const mapHost = byId("map-canvas");
+const mapToggle = byId("map-toggle");
+const deskHint = byId("gesture").textContent;
 const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-let sceneModule, desk, run, sceneBroken = false;
+let sceneModule, flatMapFactory, desk, run, sceneBroken = false;
 const player = creditsPlayer({
   showTour: tour => desk?.showTour(tour),
   redraw: () => desk?.redraw(),
@@ -67,17 +71,23 @@ function showStage() {
   upload.setAttribute("aria-hidden", "true");
 }
 
+function selectMatch(rank) {
+  if (run) run.selectedRank = rank;
+  desk?.select(rank);
+  run?.flatMap?.select(rank);
+}
+
 function closeDetail() {
   byId("detail").hidden = true;
   byId("detail-photo").removeAttribute("src");
-  desk?.select(undefined);
+  selectMatch(undefined);
   byId("ranks").querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed", "false");
 }
 
 function openDetail(rank) {
   const match = run?.matches?.find(item => item.rank === rank);
   if (!match) return;
-  desk?.select(rank);
+  selectMatch(rank);
   for (const button of byId("ranks").children) button.setAttribute("aria-pressed", String(Number(button.dataset.rank) === rank));
   byId("detail-title").textContent = `Вариант ${String(rank).padStart(2, "0")}`;
   byId("detail-meta").textContent = `${match.lat.toFixed(5)}, ${match.lon.toFixed(5)} · сходство ${match.similarity.toFixed(3)}`;
@@ -106,18 +116,78 @@ byId("close-detail").addEventListener("click", () => {
   selected?.focus();
 });
 
-function showFallback() {
-  byId("scene-fallback").hidden = false;
-  byId("lamp-key").hidden = byId("authors-key").hidden = true;
-  byId("overhead").hidden = byId("gesture").hidden = byId("attribution").hidden = byId("map-note").hidden = true;
+function syncAttribution() {
+  byId("attribution").hidden = mapView.hidden && !(run?.ready && run.matches?.length);
 }
 
-function plot(current) {
+function showFallback() {
+  if (run) run.ready = false;
+  byId("scene-fallback").hidden = false;
+  byId("lamp-key").hidden = byId("authors-key").hidden = true;
+  byId("overhead").hidden = byId("gesture").hidden = byId("map-note").hidden = true;
+  syncAttribution();
+}
+
+function plotDesk(current) {
   if (current !== run || !current.ready || !current.matches?.length) return;
-  byId("attribution").hidden = false;
+  syncAttribution();
   byId("map-note").textContent = "Подложка карты загружается…";
   byId("map-note").hidden = false;
   desk.setMatches(current.matches);
+  desk.select(current.selectedRank);
+}
+
+function mapStatus(text) {
+  const note = byId("flat-map-note");
+  note.textContent = text;
+  note.hidden = !text;
+}
+
+function plotFlatMap(current) {
+  if (current !== run || mapView.hidden || !current.flatMap || !current.matches?.length) return;
+  // Повторное открытие не сбрасывает масштаб и положение карты.
+  if (!current.mapPlotted) {
+    current.flatMap.setMatches(current.matches);
+    current.flatMap.select(current.selectedRank);
+    current.mapPlotted = true;
+  }
+  byId("map-fit").hidden = false;
+}
+
+async function openFlatMap(current) {
+  if (!current.flatMap) {
+    mapStatus("Загружаем карту…");
+    try {
+      flatMapFactory ??= import("./flat-map.js").then(({ prepareFlatMap }) => prepareFlatMap()).catch(error => {
+        flatMapFactory = undefined;
+        throw error;
+      });
+      const createFlatMap = await flatMapFactory;
+      if (current !== run || mapView.hidden) return;
+      current.flatMap ??= createFlatMap(mapHost, { onPick: openDetail, onStatus: mapStatus, reducedMotion: motion.matches });
+    } catch {
+      if (current === run && !mapView.hidden) mapStatus("Не удалось загрузить карту. Список совпадений по-прежнему доступен.");
+      return;
+    }
+  }
+  current.flatMap.resize();
+  plotFlatMap(current);
+  if (document.activeElement === mapToggle) mapHost.focus({ preventScroll: true });
+}
+
+function setMapMode(expanded, focus = true) {
+  if (expanded && !run) return;
+  stage.classList.toggle("is-map", expanded);
+  mapView.hidden = !expanded;
+  desk?.setVisible(!expanded);
+  mapToggle.textContent = expanded ? "К столу" : "Развернуть карту";
+  mapToggle.setAttribute("aria-expanded", String(expanded));
+  byId("stage-title").textContent = expanded ? "Карта поиска" : "Стол поиска";
+  byId("map-gesture").hidden = !expanded;
+  byId("map-fit").hidden = true;
+  syncAttribution();
+  if (focus) mapToggle.focus({ preventScroll: true });
+  if (expanded) void openFlatMap(run);
 }
 
 async function openScene(current) {
@@ -128,10 +198,11 @@ async function openScene(current) {
       if (current !== run) return;
       desk = createDesk(sceneHost, {
         onPick: openDetail,
+        onExpandMap: () => setMapMode(true),
         onLight(enabled) {
           byId("authors-key").hidden = enabled;
           byId("lamp-key").setAttribute("aria-pressed", String(enabled));
-          byId("gesture").textContent = !enabled ? "Нажмите на надпись «Авторы» на столе" : "Потяните стол, чтобы повернуть его · Нажмите на лампу";
+          byId("gesture").textContent = enabled ? deskHint : "Нажмите на надпись «Авторы» на столе";
           if (!enabled) void player.prepare(searchPhotos()).catch(() => {});
         },
         onAuthors: () => player.open(searchPhotos()),
@@ -142,18 +213,19 @@ async function openScene(current) {
         },
         onLost() {
           sceneBroken = true;
-          if (run) run.ready = false;
           player.close();
+          desk = undefined;
           sceneHost.replaceChildren();
           showFallback();
         },
       });
     }
     if (current !== run) return;
+    desk.setVisible(mapView.hidden);
     desk.open(motion.matches);
     current.ready = true;
     byId("lamp-key").hidden = byId("overhead").hidden = byId("gesture").hidden = false;
-    plot(current);
+    plotDesk(current);
   } catch {
     if (current !== run) return;
     showFallback();
@@ -180,6 +252,7 @@ function enterDesk(message) {
   const current = { controller: new AbortController(), ready: false };
   run = current;
   byId("scene-fallback").hidden = true;
+  mapToggle.hidden = false;
   byId("stage-status").textContent = message;
   showStage();
   void openScene(current);
@@ -211,7 +284,8 @@ form.addEventListener("submit", async event => {
     current.matches = payload.matches;
     renderRanks(current.matches);
     byId("stage-status").textContent = current.matches.length ? `Найдено вариантов: ${current.matches.length}.` : "Совпадений не найдено.";
-    plot(current);
+    plotDesk(current);
+    plotFlatMap(current);
   } catch (error) {
     if (current !== run) return;
     byId("stage-status").textContent = error instanceof TypeError ? "Не удалось связаться с сервером." : error.message;
@@ -219,11 +293,21 @@ form.addEventListener("submit", async event => {
 });
 
 byId("overhead").addEventListener("click", () => desk?.overhead());
+mapToggle.addEventListener("click", () => setMapMode(mapView.hidden));
+byId("map-fit").addEventListener("click", () => run?.flatMap?.fit());
+document.addEventListener("keydown", event => {
+  if (event.key !== "Escape" || mapView.hidden || event.defaultPrevented) return;
+  event.preventDefault();
+  setMapMode(false);
+});
 byId("back").addEventListener("click", () => {
   run?.controller.abort();
+  run?.flatMap?.remove();
   run = undefined;
   closeDetail();
   desk?.stop();
+  setMapMode(false, false);
+  mapToggle.hidden = true;
   byId("lamp-key").hidden = byId("authors-key").hidden = true;
   byId("ranks").replaceChildren();
   byId("results").hidden = byId("overhead").hidden = byId("gesture").hidden = byId("attribution").hidden = byId("map-note").hidden = true;

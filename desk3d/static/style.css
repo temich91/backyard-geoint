@@ -60,18 +60,58 @@ body.is-open #upload-panel { opacity: 0; transform: translateY(-12px) scale(.97)
 #viewport, #viewport canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 #viewport canvas { display: block; cursor: grab; touch-action: none; }
 #viewport canvas:active { cursor: grabbing; }
+#stage.is-map #viewport { pointer-events: none; }
+#stage.is-map :is(#scene-fallback, #overhead, .desk-keys, #gesture, #map-note) { display: none; }
 #scene-fallback { position: absolute; top: 48%; left: 50%; width: min(400px, 88vw); padding: 16px; border: 1px solid var(--line); background: var(--glass); text-align: center; transform: translate(-50%,-50%); }
+#map-view, #map-canvas { position: absolute; inset: 0; }
+#map-view { z-index: 0; animation: map-unfold .3s ease-out; }
+@keyframes map-unfold {
+  from { opacity: .35; clip-path: inset(14% 12% round 8px); }
+  to { opacity: 1; clip-path: inset(0); }
+}
+#map-canvas {
+  background-color: #e7e0c9;
+  background-image: linear-gradient(90deg, #9b9a7d55 1px, transparent 1px), linear-gradient(#9b9a7d55 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+#map-canvas:focus-visible { outline-offset: -3px; }
+#flat-map-note {
+  position: absolute; z-index: 1000; top: clamp(86px, 12vw, 124px); left: clamp(12px, 3vw, 28px);
+  max-width: min(360px, calc(100vw - 88px)); padding: 8px 10px; border: 1px solid var(--line);
+  background: var(--glass); color: var(--ink); font-size: .82rem; pointer-events: none;
+}
+#map-view .leaflet-tile-pane { filter: saturate(.78) sepia(.18); }
+#map-view .leaflet-top.leaflet-right { top: clamp(54px, 7vw, 76px); }
+#map-view .leaflet-control-zoom { margin-right: clamp(12px, 3vw, 28px); border: 1px solid #7c896b; border-radius: 0; }
+#map-view .leaflet-control-zoom a { width: 40px; height: 40px; line-height: 40px; border-radius: 0; background: var(--glass); color: var(--ink); border-color: #7c896b; }
+#map-view .leaflet-control-zoom a:hover { color: var(--accent); }
+#map-view .leaflet-control-zoom a.leaflet-disabled { color: #b9c0af; }
+#map-view .map-pin {
+  left: var(--pin-x, 0); top: var(--pin-y, 0); display: grid; place-items: center;
+  border: 2px solid #fff0d6; border-radius: 50%;
+  background: #8d2325; color: #fff5e0; box-shadow: 0 2px 6px #20150c8a;
+  font: 700 .8rem/1 var(--mono);
+}
+#map-view .map-pin.is-best { background: #995020; }
+#map-view .map-pin:is(:hover, [aria-pressed="true"]) { border-color: var(--accent); box-shadow: 0 0 0 2px #172318, 0 2px 8px #20150c8a; }
+
 .stage-bar { position: absolute; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: flex-start; gap: 9px; padding: clamp(14px, 3vw, 28px); background: linear-gradient(#101713e8, #101713a4 53%, transparent); pointer-events: none; }
+.is-map .stage-bar { background: linear-gradient(#101713f5, #101713cf 68%, #101713a8 82%, transparent); }
 #stage-title { margin: 3px 0 4px; font-size: clamp(1.4rem, 4vw, 2.4rem); letter-spacing: -.06em; line-height: 1.05; }
 #stage-status { max-width: 44ch; color: var(--muted); font-size: .82rem; overflow-wrap: anywhere; }
 .view-actions { display: flex; justify-content: end; flex-wrap: wrap; gap: 6px; pointer-events: auto; }
 .outline, .rank { padding: 7px 9px; border: 1px solid #7c896b; background: var(--glass); color: var(--ink); font: 700 .76rem/1.25 var(--mono); }
 .outline:hover, .rank:hover, .rank[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+#map-toggle { border-color: var(--accent); background: #27382bf5; color: var(--accent); }
+#map-toggle:hover { background: #354b36; }
 .results { position: absolute; inset: auto auto 37px clamp(12px, 3vw, 28px); max-width: calc(100vw - 24px); padding: 8px; border: 1px solid var(--line); background: var(--glass); }
 .results .query-preview { width: min(232px, calc(100vw - 50px)); margin: 0 0 8px; }
 .results .query-preview img { height: min(110px, 15vh); }
 .query-preview figcaption { margin: 4px 2px 0; color: var(--muted); font: .65rem/1.3 var(--mono); letter-spacing: .08em; }
-.results > p { margin: 0 0 5px 2px; }
+.results-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 5px 2px; }
+#map-fit { padding: 3px 6px; }
+.is-map .results .query-preview { width: min(182px, 100%); }
+.is-map .results .query-preview img { height: min(64px, 12vh); }
 .ranks { display: flex; flex-wrap: wrap; gap: 4px; }
 .rank[aria-pressed="true"] { background: #35402e; }
 .detail { position: absolute; right: clamp(12px, 3vw, 28px); bottom: 46px; width: min(310px, calc(100vw - 24px)); max-height: calc(100dvh - 148px); overflow: auto; padding: 12px; border: 1px solid #7c896b; background: #182219f5; box-shadow: 0 8px 32px #0007; }
@@ -81,16 +121,22 @@ body.is-open #upload-panel { opacity: 0; transform: translateY(-12px) scale(.97)
 .detail img { display: block; width: 100%; max-height: min(38vh, 260px); margin: 6px 0; object-fit: contain; background: #101513; }
 .close { position: absolute; top: 6px; right: 6px; padding: 2px 7px; font-size: 1.1rem; }
 .stage-footer { position: absolute; inset: auto 0 0; display: flex; align-items: end; justify-content: space-between; gap: 6px; padding: 6px 12px; pointer-events: none; color: #dddccf; background: linear-gradient(transparent, #0c140ded); font: .73rem/1.3 var(--mono); }
+.is-map .stage-footer { padding-top: 10px; background: linear-gradient(transparent, #0c140df5 70%); }
 .stage-footer a { flex: none; margin-inline-start: auto; color: #eee6d6; pointer-events: auto; }
 @media (max-width: 640px) {
   .stage-bar { padding: 12px; }
   .view-actions { max-width: 9rem; }
   .view-actions .outline { padding: 5px; font-size: .7rem; }
+  #map-view .leaflet-top.leaflet-right { top: 72px; }
   .detail { bottom: 96px; }
   #gesture { font-size: .70rem; }
 }
+@media (max-height: 440px) {
+  .is-map .results .query-preview { display: none; }
+}
 @media (prefers-reduced-motion: reduce) {
   .shutter, #upload-panel { transition: none; }
+  #map-view { animation: none; }
 }
 
 #explore { display: block; margin: 14px auto 0; padding: 5px 12px; border-color: transparent; color: var(--muted); }

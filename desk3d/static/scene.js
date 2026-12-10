@@ -87,7 +87,7 @@ function addFurniture(scene) {
   box(scene, mat("#7c5135"), width + .40, .021, depth + .54, .02, .004, .05);
   box(scene, paper, width + .32, .025, depth + .47, 0, .019, 0);
   const tape = new T.MeshStandardMaterial({ color: "#cea56f", roughness: .82, transparent: true, opacity: .84 });
-  for (const [x, z, angle] of [[-4.51,-2.98,.6],[4.53,-3.0,-.53],[-4.55,2.98,-.49],[4.55,3.02,.52]]) {
+  for (const [x, z, angle] of [[-4.51,-2.98,.6],[4.53,-3.0,-.53],[-4.55,2.98,-.49]]) {
     box(scene, tape, .56, .009, .20, x, .044, z).rotation.y = angle;
   }
 
@@ -159,6 +159,52 @@ function addFurniture(scene) {
   }), 3.05, .95, -2.2, .015, 3.86);
   writing.rotation.z = -.045;
   return { fixture, glow, bulb, writing };
+}
+
+function addMapSheet(scene, texture) {
+  const x = width / 2, z = depth / 2, side = 1.10;
+  const outline = new T.Shape();
+  outline.moveTo(-x, -z);
+  outline.lineTo(x - side, -z);
+  outline.lineTo(x, -z + side);
+  outline.lineTo(x, z);
+  outline.lineTo(-x, z);
+  outline.closePath();
+  const sheet = new T.ShapeGeometry(outline);
+  const coords = sheet.getAttribute("position"), uv = sheet.getAttribute("uv");
+  for (let i = 0; i < coords.count; i++) uv.setXY(i, coords.getX(i) / width + .5, coords.getY(i) / depth + .5);
+  const paper = mesh(sheet, new T.MeshStandardMaterial({ map: texture, roughness: .9 }), scene, false);
+  paper.rotation.x = -Math.PI / 2;
+  paper.position.y = floorY;
+
+  // Диагональный сгиб: передний правый угол приподнят и загнут внутрь листа.
+  const fold = new T.BufferGeometry();
+  fold.setAttribute("position", new T.Float32BufferAttribute([
+    x - side, floorY, z,
+    x, floorY, z - side,
+    x - side * .83, floorY + .29, z - side * .83,
+  ], 3));
+  fold.setAttribute("uv", new T.Float32BufferAttribute([0, 0, 1, 0, .5, 1], 2));
+  fold.computeVertexNormals();
+  const back = canvasSurface(128, 128);
+  const gradient = back.ctx.createLinearGradient(0, 128, 0, 0);
+  gradient.addColorStop(0, "#ac8959");
+  gradient.addColorStop(.24, "#e8c994");
+  gradient.addColorStop(1, "#fff0cc");
+  back.ctx.fillStyle = gradient;
+  back.ctx.fillRect(0, 0, 128, 128);
+  back.ctx.strokeStyle = "#4a5235";
+  back.ctx.lineWidth = 5;
+  back.ctx.lineJoin = "round";
+  for (const dx of [-1, 1]) for (const dy of [-1, 1]) {
+    back.ctx.beginPath();
+    back.ctx.moveTo(64 + dx * 19, 84 + dy * 8);
+    back.ctx.lineTo(64 + dx * 19, 84 + dy * 19);
+    back.ctx.lineTo(64 + dx * 8, 84 + dy * 19);
+    back.ctx.stroke();
+  }
+  back.texture.needsUpdate = true;
+  return mesh(fold, new T.MeshStandardMaterial({ map: back.texture, side: T.DoubleSide }), scene);
 }
 
 function grid(surface) {
@@ -239,7 +285,7 @@ function disposeObject(group) {
   group.removeFromParent();
 }
 
-export function createDesk(host, { onPick, onMap, onLost, onLight, onAuthors }) {
+export function createDesk(host, { onPick, onMap, onExpandMap, onLost, onLight, onAuthors }) {
   const scene = new T.Scene();
   scene.background = new T.Color("#202820");
   scene.fog = new T.Fog("#202820", 29, 66);
@@ -267,7 +313,7 @@ export function createDesk(host, { onPick, onMap, onLost, onLight, onAuthors }) 
 
   const map = canvasSurface(textureSize.width, textureSize.height);
   map.texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  flat(scene, new T.MeshStandardMaterial({ map: map.texture, roughness: .9 }), width, depth, 0, floorY, 0);
+  const corner = addMapSheet(scene, map.texture);
   grid(map);
 
   const camera = new T.PerspectiveCamera(43, 1, .10, 120);
@@ -279,7 +325,7 @@ export function createDesk(host, { onPick, onMap, onLost, onLight, onAuthors }) 
   scene.add(markerLayer);
   const items = [];
   let theta = .04, phi = .36, zoom = 1;
-  let frame = 0, active = false, reduced = false, version = 0, selected;
+  let frame = 0, active = false, visible = true, reduced = false, version = 0, selected;
   let flightStart = 0, flightMs = 0, dropStart = 0;
   let drag = null;
   let tour = null;
@@ -318,7 +364,7 @@ export function createDesk(host, { onPick, onMap, onLost, onLight, onAuthors }) 
   }
 
   function requestDraw() {
-    if (active && !frame) frame = requestAnimationFrame(draw);
+    if (active && visible && !frame) frame = requestAnimationFrame(draw);
   }
 
   function draw(now) {
@@ -439,27 +485,32 @@ export function createDesk(host, { onPick, onMap, onLost, onLight, onAuthors }) 
       ...(item.card.visible ? [item.card] : []),
       ...(item.pin.visible ? item.pin.children.filter(part => part.userData.rank) : []),
     ]);
-    targets.push(...fixture.children);
+    targets.push(corner, ...fixture.children);
     if (writing.visible) targets.push(writing);
     return ray.intersectObjects(targets, false)[0]?.object;
   }
 
   function hit(event) {
     const object = hitTarget(event);
-    if (object === writing) onAuthors();
+    if (object === corner) onExpandMap();
+    else if (object === writing) onAuthors();
     else if (object?.parent === fixture) setLampLit(!glow.visible);
     else if (object) onPick(object.userData.rank);
   }
 
   const canvas = renderer.domElement;
   canvas.addEventListener("pointerdown", event => {
-    if (event.button !== 0 || !active || tour || performance.now() < flightStart + flightMs) return;
+    if (event.button !== 0 || !active || !visible || tour || performance.now() < flightStart + flightMs) return;
     drag = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: 0 };
     canvas.setPointerCapture(event.pointerId);
   });
   canvas.addEventListener("pointermove", event => {
     if (drag?.id !== event.pointerId) {
-      if (active && !tour && event.pointerType === "mouse") canvas.style.cursor = hitTarget(event) ? "pointer" : "";
+      if (active && visible && !tour && event.pointerType === "mouse") {
+        const object = hitTarget(event);
+        canvas.style.cursor = object ? "pointer" : "";
+        canvas.title = object === corner ? "Развернуть карту" : "";
+      }
       return;
     }
     const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
@@ -478,7 +529,7 @@ export function createDesk(host, { onPick, onMap, onLost, onLight, onAuthors }) 
   });
   canvas.addEventListener("pointercancel", () => { drag = null; });
   canvas.addEventListener("wheel", event => {
-    if (!active || tour) return;
+    if (!active || !visible || tour) return;
     event.preventDefault();
     zoom = clamp(zoom * Math.exp(event.deltaY * .001), .62, 1.45);
     requestDraw();
@@ -515,6 +566,18 @@ export function createDesk(host, { onPick, onMap, onLost, onLight, onAuthors }) 
       requestDraw();
     },
     setMatches,
+    setVisible(shown) {
+      visible = shown;
+      if (shown) requestDraw();
+      else {
+        if (drag && canvas.hasPointerCapture(drag.id)) canvas.releasePointerCapture(drag.id);
+        drag = null;
+        canvas.style.cursor = "";
+        canvas.removeAttribute("title");
+        cancelAnimationFrame(frame);
+        frame = 0;
+      }
+    },
     toggleLight() { setLampLit(!glow.visible); },
     showTour(player) { tour = player; drag = null; requestDraw(); },
     redraw: requestDraw,
