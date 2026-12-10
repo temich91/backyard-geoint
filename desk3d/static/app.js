@@ -1,3 +1,4 @@
+import { createComparison } from "./comparison.js";
 import { creditsPlayer } from "./credits/player.js";
 
 const byId = id => document.getElementById(id);
@@ -9,6 +10,9 @@ const sceneHost = byId("viewport");
 const mapView = byId("map-view");
 const mapHost = byId("map-canvas");
 const mapToggle = byId("map-toggle");
+const comparisonDialog = byId("comparison");
+const resultsPreview = byId("results-preview");
+const comparison = createComparison(comparisonDialog);
 const deskHint = byId("gesture").textContent;
 const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
 let sceneModule, flatMapFactory, desk, run, sceneBroken = false;
@@ -22,7 +26,7 @@ const searchPhotos = () => (run?.matches || []).map(match => match.photo).filter
 let previewUrl;
 const previews = [
   { frame: byId("upload-preview"), image: byId("upload-photo") },
-  { frame: byId("results-preview"), image: byId("results-photo") },
+  { frame: resultsPreview, image: byId("results-photo") },
 ];
 
 function preloadScene() {
@@ -175,11 +179,15 @@ async function openFlatMap(current) {
   if (document.activeElement === mapToggle) mapHost.focus({ preventScroll: true });
 }
 
+function syncDeskVisibility() {
+  desk?.setVisible(mapView.hidden && !comparisonDialog.open);
+}
+
 function setMapMode(expanded, focus = true) {
   if (expanded && !run) return;
   stage.classList.toggle("is-map", expanded);
   mapView.hidden = !expanded;
-  desk?.setVisible(!expanded);
+  syncDeskVisibility();
   mapToggle.textContent = expanded ? "К столу" : "Развернуть карту";
   mapToggle.setAttribute("aria-expanded", String(expanded));
   byId("stage-title").textContent = expanded ? "Карта поиска" : "Стол поиска";
@@ -221,7 +229,7 @@ async function openScene(current) {
       });
     }
     if (current !== run) return;
-    desk.setVisible(mapView.hidden);
+    syncDeskVisibility();
     desk.open(motion.matches);
     current.ready = true;
     byId("lamp-key").hidden = byId("overhead").hidden = byId("gesture").hidden = false;
@@ -295,8 +303,17 @@ form.addEventListener("submit", async event => {
 byId("overhead").addEventListener("click", () => desk?.overhead());
 mapToggle.addEventListener("click", () => setMapMode(mapView.hidden));
 byId("map-fit").addEventListener("click", () => run?.flatMap?.fit());
+resultsPreview.addEventListener("click", () => {
+  if (!previewUrl || !run?.matches?.length) return;
+  comparison.open(previewUrl, run.matches, run.selectedRank);
+  syncDeskVisibility();
+});
+comparisonDialog.addEventListener("close", () => {
+  syncDeskVisibility();
+  if (!comparisonDialog.open) resultsPreview.focus({ preventScroll: true });
+});
 document.addEventListener("keydown", event => {
-  if (event.key !== "Escape" || mapView.hidden || event.defaultPrevented) return;
+  if (event.key !== "Escape" || mapView.hidden || comparisonDialog.open || event.defaultPrevented) return;
   event.preventDefault();
   setMapMode(false);
 });

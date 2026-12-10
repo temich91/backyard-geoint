@@ -33,10 +33,10 @@
       </div>
     </header>
     <section id="results" class="results" aria-label="Найденные места" hidden>
-      <figure id="results-preview" class="query-preview" hidden>
-        <img id="results-photo" alt="Фото, по которому выполнен поиск">
-        <figcaption>ВАШЕ ФОТО</figcaption>
-      </figure>
+      <button id="results-preview" class="query-preview" type="button" aria-haspopup="dialog" aria-controls="comparison" aria-label="Ваше фото — открыть сравнение" hidden>
+        <img id="results-photo" alt="">
+        <span class="preview-caption"><span>ВАШЕ ФОТО</span><span>Сравнить ↗</span></span>
+      </button>
       <div class="results-heading">
         <p class="eyebrow">КАНДИДАТЫ</p>
         <button id="map-fit" class="outline" type="button" hidden>К меткам</button>
@@ -76,6 +76,49 @@
       <p id="upload-status" role="status"></p>
     </form>
   </section>
+  <dialog id="comparison" aria-labelledby="compare-title">
+    <header class="compare-header">
+      <div>
+        <p class="eyebrow">ПОИСК ПО ФОТО / 03</p>
+        <h2 id="compare-title">Сравнение снимков</h2>
+      </div>
+      <form method="dialog">
+        <button id="leave-comparison" class="outline" type="submit" autofocus>Закрыть <span aria-hidden="true">×</span></button>
+      </form>
+    </header>
+    <div class="compare-grid">
+      <figure class="compare-panel">
+        <figcaption class="compare-label eyebrow">ВАШЕ ФОТО</figcaption>
+        <div class="compare-frame">
+          <img id="compare-query" alt="Ваш исходный снимок" draggable="false">
+        </div>
+      </figure>
+      <section class="compare-panel" aria-label="Карусель кандидатов">
+        <div class="compare-label">
+          <p id="compare-rank" class="eyebrow" aria-live="polite"></p>
+          <span id="compare-count"></span>
+        </div>
+        <div id="compare-slide" class="compare-frame">
+          <img id="compare-candidate" alt="" draggable="false" hidden>
+          <p id="compare-message" role="status" hidden></p>
+        </div>
+      </section>
+    </div>
+    <footer class="compare-footer">
+      <p id="compare-hint">Листайте колесом мыши, свайпом или клавишами ← →</p>
+      <div class="compare-tools">
+        <div class="compare-nav">
+          <button id="compare-prev" class="outline compare-step" type="button" aria-label="Предыдущий кандидат">‹</button>
+          <div id="compare-thumbs" role="group" aria-label="Выбрать кандидата"></div>
+          <button id="compare-next" class="outline compare-step" type="button" aria-label="Следующий кандидат">›</button>
+        </div>
+        <div class="compare-meta">
+          <p id="compare-score"></p>
+          <a id="compare-source" target="_blank" rel="noopener noreferrer" hidden>Снимок на Mapillary ↗</a>
+        </div>
+      </div>
+    </footer>
+  </dialog>
   <dialog id="credits" aria-labelledby="credits-title">
     <header class="film-header">
       <h2 id="credits-title">Авторы проекта</h2>
